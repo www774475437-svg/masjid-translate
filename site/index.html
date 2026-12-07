@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ترجمة المسجد</title>
+<meta name="description" content="ترجمة فورية لدروس المسجد وخطب الجمعة من الإنجليزية إلى العربية، مع حفظ النص والتسجيل.">
+<style>
+  :root {
+    --bg: #f6f4ee; --card: #ffffff; --ink: #1d2b25; --muted: #5c6b64;
+    --brand: #1b6b4f; --brand-ink: #ffffff; --line: #e1ddd0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111a16; --card: #18241f; --ink: #e8efe9; --muted: #9db0a6;
+            --brand: #3fae86; --brand-ink: #08130e; --line: #27382f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif; line-height: 1.8; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+  header { padding: 56px 0 32px; text-align: center; }
+  h1 { font-size: clamp(2rem, 6vw, 3rem); margin: 0 0 12px; color: var(--brand); }
+  header p { font-size: 1.15rem; color: var(--muted); margin: 0 auto; max-width: 34em; }
+  .btn { display: inline-block; margin-top: 24px; padding: 14px 32px; border-radius: 12px;
+         background: var(--brand); color: var(--brand-ink); font-size: 1.15rem; font-weight: 700;
+         text-decoration: none; }
+  .btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .note { font-size: .9rem; color: var(--muted); margin-top: 10px; }
+  section { padding: 24px 0; }
+  h2 { font-size: 1.4rem; margin: 0 0 14px; }
+  .demo { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tabs span { flex: 1; text-align: center; padding: 10px; font-weight: 700; color: var(--muted); }
+  .tabs .on { color: var(--brand); border-bottom: 3px solid var(--brand); }
+  .demo ul { list-style: none; margin: 0; padding: 16px 20px; }
+  .demo li { padding: 8px 0; font-size: 1.15rem; }
+  .demo li small { color: var(--muted); margin-left: 10px; font-size: .75rem; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  .card h3 { margin: 0 0 6px; font-size: 1.05rem; color: var(--brand); }
+  .card p { margin: 0; color: var(--muted); font-size: .95rem; }
+  ol { padding-right: 22px; margin: 0; }
+  ol li { margin-bottom: 6px; }
+  footer { padding: 32px 0 48px; text-align: center; color: var(--muted); font-size: .95rem; }
+  footer a { color: var(--brand); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ترجمة المسجد</h1>
+    <p>اجلس في الدرس أو خطبة الجمعة، وتابع كلام الخطيب بالعربية جملةً جملة وهو يتكلم بالإنجليزية.</p>
+    <a class="btn" href="https://github.com/www774475437-svg/masjid-translate/releases/download/latest/masjid-translate.apk">تنزيل التطبيق للأندرويد</a>
+    <div class="note">ملف APK، وبعد التنزيل اضغط عليه وافتح «السماح بالتثبيت» إن طلب الهاتف ذلك.</div>
+  </header>
+
+  <section aria-labelledby="demo-h">
+    <h2 id="demo-h">كيف يبدو</h2>
+    <div class="demo">
+      <div class="tabs"><span class="on">العربية</span><span>الأصل (الإنجليزية)</span></div>
+      <ul>
+        <li><small>00:04</small>الحمد لله نحمده ونستعينه ونستغفره.</li>
+        <li><small>00:11</small>أوصيكم عباد الله بتقوى الله في السر والعلن.</li>
+        <li><small>00:19</small>إن الصبر عند الشدائد من أعظم أسباب الثبات…</li>
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="f-h">
+    <h2 id="f-h">ما الذي يقدّمه</h2>
+    <div class="grid">
+      <div class="card"><h3>ترجمة فورية</h3><p>تظهر الجملة المترجمة أمامك مباشرة أثناء كلام المحاضر.</p></div>
+      <div class="card"><h3>الأصل والترجمة</h3><p>الشاشة الأساسية عربية، وتبويب في الأعلى لقراءة النص الأصلي.</p></div>
+      <div class="card"><h3>تسجيل وحفظ</h3><p>تُحفظ المحاضرة بنصها وترجمتها وصوتها، وبالضغط على أي جملة يُشغَّل الصوت من عندها.</p></div>
+      <div class="card"><h3>دقة أعلى</h3><p>اختياريًا: محرّك Deepgram للتعرف على الكلام، وGemini لترجمة تفهم المصطلحات الشرعية.</p></div>
+      <div class="card"><h3>لغات أخرى</h3><p>نبدأ بالإنجليزية، وتُضاف لغات أخرى لاحقًا.</p></div>
+      <div class="card"><h3>على جهازك</h3><p>المحاضرات تُحفظ على هاتفك فقط، ولا تُرفع إلى أي مكان.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s-h">
+    <h2 id="s-h">للحصول على أفضل دقة داخل المسجد</h2>
+    <ol>
+      <li>اجلس قريبًا من مكبّر الصوت ولا تغطِّ الميكروفون.</li>
+      <li>اختر محرّك Deepgram من الإعدادات (يحتاج مفتاحًا من deepgram.com).</li>
+      <li>أبقِ الإنترنت مفتوحًا وشاشة الهاتف مضيئة، والتطبيق يبقيها مضيئة تلقائيًا.</li>
+    </ol>
+  </section>
+
+  <footer>
+    تطوير: أبو عبد الرحمن الأثري —
+    <a href="https://t.me/alhsaar4">تواصل مع المطوّر</a>
+  </footer>
+</div>
+</body>
+</html>
