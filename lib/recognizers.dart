@@ -1,0 +1,295 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:record/record.dart';
+import 'package:speech_to_text/speech_recognition_result.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+import 'package:web_socket_channel/io.dart';
+
+import 'settings.dart';
+
+/// واجهة موحّدة لمحرّكات التعرف على الكلام.
+abstract class Recognizer {
+  void Function(String text)? onPartial; // الجملة وهي تُقال
+  void Function(String text)? onFinal; // الجملة بعد اكتمالها
+  void Function(String msg)? onError;
+
+  /// هل يسجّل هذا المحرك الصوت إلى ملف؟
+  bool get records;
+
+  Future<void> start({String? audioPath});
+  Future<void> stop();
+}
+
+/// محرّك الهاتف (جوجل) المجاني: يعمل فورًا بلا مفاتيح،
+/// لكن أندرويد لا يسمح معه بتسجيل الصوت في الوقت نفسه.
+class DeviceRecognizer extends Recognizer {
+  final SourceLang lang;
+  final _stt = SpeechToText();
+  bool _active = false;
+  bool _restarting = false;
+
+  DeviceRecognizer(this.lang);
+
+  @override
+  bool get records => false;
+
+  @override
+  Future<void> start({String? audioPath}) async {
+    final ok = await _stt.initialize(
+      onStatus: (s) {
+        if ((s == 'done' || s == 'notListening') && _active) _restart();
+      },
+      onError: (e) {
+        if (_active) _restart();
+      },
+    );
+    if (!ok) {
+      onError?.call('لم يتمكن الهاتف من تشغيل التعرف على الكلام. تأكد من إذن الميكروفون ومن وجود تطبيق Google.');
+      return;
+    }
+    _active = true;
+    await _listen();
+  }
+
+  Future<void> _listen() async {
+    if (!_active) return;
+    await _stt.listen(
+      onResult: (SpeechRecognitionResult r) {
+        final t = r.recognizedWords.trim();
+        if (t.isEmpty) return;
+        if (r.finalResult) {
+          onFinal?.call(t);
+        } else {
+          onPartial?.call(t);
+        }
+      },
+      localeId: lang.sttLocale,
+      listenFor: const Duration(minutes: 10),
+      pauseFor: const Duration(seconds: 8),
+      listenOptions: SpeechListenOptions(
+        partialResults: true,
+        listenMode: ListenMode.dictation,
+        cancelOnError: false,
+        autoPunctuation: true,
+      ),
+    );
+  }
+
+  void _restart() {
+    if (_restarting) return;
+    _restarting = true;
+    Future.delayed(const Duration(milliseconds: 250), () async {
+      _restarting = false;
+      if (_active && !_stt.isListening) {
+        try {
+          await _listen();
+        } catch (_) {}
+      }
+    });
+  }
+
+  @override
+  Future<void> stop() async {
+    _active = false;
+    await _stt.stop();
+  }
+}
+
+/// محرّك Deepgram: أدق بكثير ويعمل عبر الإنترنت،
+/// ويسجّل صوت المحاضرة كاملًا في ملف على الجهاز.
+class DeepgramRecognizer extends Recognizer {
+  final SourceLang lang;
+  final String apiKey;
+  final _rec = AudioRecorder();
+  IOWebSocketChannel? _ws;
+  StreamSubscription<Uint8List>? _audioSub;
+  _WavWriter? _wav;
+  String _buf = '';
+  bool _active = false;
+
+  DeepgramRecognizer(this.lang, this.apiKey);
+
+  @override
+  bool get records => true;
+
+  @override
+  Future<void> start({String? audioPath}) async {
+    if (!await _rec.hasPermission()) {
+      onError?.call('يحتاج التطبيق إذن الميكروفون.');
+      return;
+    }
+    _active = true;
+    if (audioPath != null) _wav = await _WavWriter.open(audioPath);
+    await _connect();
+    final stream = await _rec.startStream(const RecordConfig(
+      encoder: AudioEncoder.pcm16bits,
+      sampleRate: 16000,
+      numChannels: 1,
+      echoCancel: false,
+      noiseSuppress: true,
+      autoGain: true,
+    ));
+    _audioSub = stream.listen((chunk) {
+      _wav?.add(chunk);
+      try {
+        _ws?.sink.add(chunk);
+      } catch (_) {}
+    });
+  }
+
+  Future<void> _connect() async {
+    final q = {
+      'model': lang.code == 'en' ? 'nova-3' : 'nova-2',
+      'language': lang.deepgramCode,
+      'punctuate': 'true',
+      'smart_format': 'true',
+      'interim_results': 'true',
+      'endpointing': '400',
+      'utterance_end_ms': '1500',
+      'encoding': 'linear16',
+      'sample_rate': '16000',
+      'channels': '1',
+    };
+    final uri = Uri.https('api.deepgram.com', '/v1/listen', q)
+        .replace(scheme: 'wss');
+    try {
+      final ws = IOWebSocketChannel.connect(uri,
+          headers: {'Authorization': 'Token $apiKey'},
+          pingInterval: const Duration(seconds: 10));
+      await ws.ready;
+      _ws = ws;
+      ws.stream.listen(_onMessage, onError: (_) => _reconnect(), onDone: () {
+        if (_active) _reconnect();
+      });
+    } catch (e) {
+      onError?.call('تعذّر الاتصال بـ Deepgram. تأكد من الإنترنت ومن صحة المفتاح.');
+      if (_active) _reconnect();
+    }
+  }
+
+  bool _reconnecting = false;
+  void _reconnect() {
+    if (_reconnecting || !_active) return;
+    _reconnecting = true;
+    _ws = null;
+    Future.delayed(const Duration(seconds: 2), () async {
+      _reconnecting = false;
+      if (_active) await _connect();
+    });
+  }
+
+  void _onMessage(dynamic raw) {
+    if (raw is! String) return;
+    Map<String, dynamic> j;
+    try {
+      j = jsonDecode(raw);
+    } catch (_) {
+      return;
+    }
+    final type = j['type'];
+    if (type == 'UtteranceEnd') {
+      _flush();
+      return;
+    }
+    if (type != 'Results') return;
+    final alts = j['channel']?['alternatives'] as List?;
+    final text = (alts == null || alts.isEmpty)
+        ? ''
+        : ((alts.first['transcript'] ?? '') as String).trim();
+    final isFinal = j['is_final'] == true;
+    final speechFinal = j['speech_final'] == true;
+    if (isFinal) {
+      if (text.isNotEmpty) _buf = '$_buf $text'.trim();
+      final endsSentence = RegExp(r'[.?!]$').hasMatch(_buf);
+      if (speechFinal || (endsSentence && _buf.length > 60) || _buf.length > 300) {
+        _flush();
+      } else if (_buf.isNotEmpty) {
+        onPartial?.call(_buf);
+      }
+    } else if (text.isNotEmpty) {
+      onPartial?.call('$_buf $text'.trim());
+    }
+  }
+
+  void _flush() {
+    if (_buf.isNotEmpty) {
+      onFinal?.call(_buf);
+      _buf = '';
+    }
+  }
+
+  @override
+  Future<void> stop() async {
+    _active = false;
+    await _audioSub?.cancel();
+    try {
+      await _rec.stop();
+    } catch (_) {}
+    try {
+      _ws?.sink.add(jsonEncode({'type': 'CloseStream'}));
+      await Future.delayed(const Duration(milliseconds: 800));
+      await _ws?.sink.close();
+    } catch (_) {}
+    _flush();
+    await _wav?.close();
+    _rec.dispose();
+  }
+}
+
+/// يكتب الصوت الخام إلى ملف WAV يمكن تشغيله لاحقًا.
+class _WavWriter {
+  final File file;
+  final IOSink _sink;
+  int _bytes = 0;
+
+  _WavWriter(this.file, this._sink);
+
+  static Future<_WavWriter> open(String path) async {
+    final f = File(path);
+    final s = f.openWrite();
+    s.add(Uint8List(44)); // مكان الترويسة، تُكتب عند الإغلاق
+    return _WavWriter(f, s);
+  }
+
+  void add(Uint8List data) {
+    _sink.add(data);
+    _bytes += data.length;
+  }
+
+  Future<void> close() async {
+    await _sink.flush();
+    await _sink.close();
+    final raf = await file.open(mode: FileMode.append);
+    await raf.setPosition(0);
+    await raf.writeFrom(_header(_bytes));
+    await raf.close();
+  }
+
+  static Uint8List _header(int dataLen) {
+    const rate = 16000, ch = 1, bits = 16;
+    final b = ByteData(44);
+    void str(int o, String s) {
+      for (var i = 0; i < s.length; i++) {
+        b.setUint8(o + i, s.codeUnitAt(i));
+      }
+    }
+
+    str(0, 'RIFF');
+    b.setUint32(4, 36 + dataLen, Endian.little);
+    str(8, 'WAVE');
+    str(12, 'fmt ');
+    b.setUint32(16, 16, Endian.little);
+    b.setUint16(20, 1, Endian.little);
+    b.setUint16(22, ch, Endian.little);
+    b.setUint32(24, rate, Endian.little);
+    b.setUint32(28, rate * ch * bits ~/ 8, Endian.little);
+    b.setUint16(32, ch * bits ~/ 8, Endian.little);
+    b.setUint16(34, bits, Endian.little);
+    str(36, 'data');
+    b.setUint32(40, dataLen, Endian.little);
+    return b.buffer.asUint8List();
+  }
+}

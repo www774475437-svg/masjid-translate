@@ -1,0 +1,122 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+
+/// جملة واحدة من المحاضرة: وقتها من بداية التسجيل، والأصل، والترجمة.
+class Segment {
+  int t; // بالملّي ثانية من بداية المحاضرة
+  String src;
+  String ar;
+
+  Segment({required this.t, required this.src, this.ar = ''});
+
+  Map<String, dynamic> toJson() => {'t': t, 'src': src, 'ar': ar};
+
+  factory Segment.fromJson(Map<String, dynamic> j) => Segment(
+        t: (j['t'] ?? 0) as int,
+        src: (j['src'] ?? j['en'] ?? '') as String,
+        ar: (j['ar'] ?? '') as String,
+      );
+}
+
+class Session {
+  final String id;
+  String title;
+  final DateTime created;
+  int durationMs;
+  final String sourceLang; // رمز لغة المحاضر، مثل en
+  bool hasAudio;
+  final List<Segment> segments;
+
+  Session({
+    required this.id,
+    required this.title,
+    required this.created,
+    required this.sourceLang,
+    this.durationMs = 0,
+    this.hasAudio = false,
+    List<Segment>? segments,
+  }) : segments = segments ?? [];
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'created': created.toIso8601String(),
+        'durationMs': durationMs,
+        'sourceLang': sourceLang,
+        'hasAudio': hasAudio,
+        'segments': segments.map((s) => s.toJson()).toList(),
+      };
+
+  factory Session.fromJson(Map<String, dynamic> j) => Session(
+        id: j['id'] as String,
+        title: (j['title'] ?? '') as String,
+        created: DateTime.tryParse(j['created'] ?? '') ?? DateTime.now(),
+        durationMs: (j['durationMs'] ?? 0) as int,
+        sourceLang: (j['sourceLang'] ?? 'en') as String,
+        hasAudio: (j['hasAudio'] ?? false) as bool,
+        segments: ((j['segments'] ?? []) as List)
+            .map((e) => Segment.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+      );
+}
+
+/// حفظ المحاضرات على الجهاز فقط (لا شيء يُرفع إلى أي مكان).
+class Store {
+  static Future<Directory> _root() async {
+    final docs = await getApplicationDocumentsDirectory();
+    final d = Directory('${docs.path}/sessions');
+    if (!await d.exists()) await d.create(recursive: true);
+    return d;
+  }
+
+  static Future<Directory> dirOf(String id) async {
+    final r = await _root();
+    final d = Directory('${r.path}/$id');
+    if (!await d.exists()) await d.create(recursive: true);
+    return d;
+  }
+
+  static Future<String> audioPath(String id) async =>
+      '${(await dirOf(id)).path}/audio.wav';
+
+  static Future<void> save(Session s) async {
+    final d = await dirOf(s.id);
+    await File('${d.path}/session.json').writeAsString(jsonEncode(s.toJson()));
+  }
+
+  static Future<List<Session>> list() async {
+    final r = await _root();
+    final out = <Session>[];
+    await for (final e in r.list()) {
+      if (e is Directory) {
+        final f = File('${e.path}/session.json');
+        if (await f.exists()) {
+          try {
+            out.add(Session.fromJson(jsonDecode(await f.readAsString())));
+          } catch (_) {}
+        }
+      }
+    }
+    out.sort((a, b) => b.created.compareTo(a.created));
+    return out;
+  }
+
+  static Future<void> delete(String id) async {
+    final d = await dirOf(id);
+    if (await d.exists()) await d.delete(recursive: true);
+  }
+}
+
+String fmtDuration(int ms) {
+  final s = ms ~/ 1000;
+  final h = s ~/ 3600, m = (s % 3600) ~/ 60, sec = s % 60;
+  String two(int n) => n.toString().padLeft(2, '0');
+  return h > 0 ? '$h:${two(m)}:${two(sec)}' : '${two(m)}:${two(sec)}';
+}
+
+String fmtDate(DateTime d) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${d.year}/${two(d.month)}/${two(d.day)} - ${two(d.hour)}:${two(d.minute)}';
+}

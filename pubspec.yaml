@@ -1,0 +1,28 @@
+name: masjid_translate
+description: ترجمة المسجد - ترجمة فورية للمحاضرات والخطب من الإنجليزية إلى العربية
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  speech_to_text: ^7.0.0
+  record: ^5.2.0
+  web_socket_channel: ^3.0.1
+  google_mlkit_translation: ^0.13.0
+  http: ^1.2.2
+  path_provider: ^2.1.4
+  shared_preferences: ^2.3.2
+  just_audio: ^0.9.40
+  wakelock_plus: ^1.2.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

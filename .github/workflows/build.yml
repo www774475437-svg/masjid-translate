@@ -1,0 +1,48 @@
+name: بناء تطبيق الأندرويد
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: تجهيز ملفات المنصات
+        run: |
+          flutter create --org com.alathari --project-name masjid_translate --platforms android,ios .
+          rm -rf test
+          python3 tool/patch_platforms.py
+
+      - name: بناء APK
+        run: |
+          flutter pub get
+          flutter build apk --release
+          mkdir -p out
+          cp build/app/outputs/flutter-apk/app-release.apk out/masjid-translate.apk
+
+      - name: نشر الإصدار الأخير
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest -y --cleanup-tag || true
+          gh release create latest out/masjid-translate.apk \
+            --title "ترجمة المسجد - آخر نسخة" \
+            --notes "نزّل الملف masjid-translate.apk وثبّته على جوالك."
