@@ -1,16 +1,27 @@
 // محتوى العرض: يُستعمل فقط عند بناء التطبيق بـ --dart-define=DEMO=… لتصوير صفحات المتجر.
 // خمس جمل من خطبة، وثلاثة عناوين، بكل لغات التطبيق.
 
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
+
+import 'package:path_provider/path_provider.dart';
 
 import 'models.dart';
 
-/// الصفحة المطلوبة للتصوير: من --dart-define=DEMO=… أو من متغيّر البيئة DEMO
-/// (المحاكي يمرّره بـ SIMCTL_CHILD_DEMO). في التطبيق العادي تكون فارغة.
-final String kDemo = const String.fromEnvironment('DEMO').isNotEmpty
-    ? const String.fromEnvironment('DEMO')
-    : (Platform.environment['DEMO'] ?? '');
+/// الصفحة المطلوبة للتصوير: من --dart-define=DEMO=…، أو متغيّر البيئة DEMO، أو ملف demo.txt
+/// يضعه سكربت التصوير في مجلد التطبيق على المحاكي. في التطبيق العادي تكون فارغة.
+String kDemo = const String.fromEnvironment('DEMO');
 bool get isDemo => kDemo.isNotEmpty;
+
+Future<void> loadDemo() async {
+  if (kDemo.isNotEmpty) return;
+  kDemo = Platform.environment['DEMO'] ?? '';
+  if (kDemo.isNotEmpty) return;
+  try {
+    final d = await getApplicationDocumentsDirectory();
+    final f = File('${d.path}/demo.txt');
+    if (await f.exists()) kDemo = (await f.readAsString()).trim();
+  } catch (_) {}
+}
 
 const Map<String, List<String>> kDemoSentences = {
   'ar': [

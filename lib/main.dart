@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'demo.dart';
 import 'i18n.dart';
 import 'kit.dart';
 import 'pages.dart';
@@ -12,6 +13,7 @@ final settingsTick = ValueNotifier<int>(0);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await loadDemo();
   final settings = await AppSettings.load(firstPair: I18n.defaultPair());
   I18n.apply(settings);
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);

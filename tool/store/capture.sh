@@ -32,24 +32,37 @@ fresh() {
   xcrun simctl install "$UDID" "$APP"
 }
 
+# يكتب اسم الصفحة في مجلد التطبيق ثم يفتحه، وينتظر حتى تظهر الصفحة
+open_on() {
+  local S="$1" AL="$2" LOC="$3"
+  local DATA
+  DATA=$(xcrun simctl get_app_container "$UDID" "$BID" data)
+  mkdir -p "$DATA/Documents"
+  echo "$S" > "$DATA/Documents/demo.txt"
+  SIMCTL_CHILD_DEMO="$S" xcrun simctl launch "$UDID" "$BID" -AppleLanguages "($AL)" -AppleLocale "$LOC" >/dev/null
+}
+
 for L in $LANGS; do
   AL="$L"; [ "$L" = zh ] && AL="zh-Hans"
   LOC=$(locale_of "$L")
   mkdir -p "$OUT/$L"
   for S in live session langs history start; do
     fresh
-    SIMCTL_CHILD_DEMO="$S" xcrun simctl launch "$UDID" "$BID" -AppleLanguages "($AL)" -AppleLocale "$LOC" >/dev/null
-    sleep 12
+    open_on "$S" "$AL" "$LOC"
+    sleep 24
     xcrun simctl io "$UDID" screenshot --type=png "$OUT/$L/$S.png" >/dev/null
     echo "$L $S"
   done
   # الفيديو: الصفحة المباشرة والجمل تُقال وتُترجم
   fresh
+  # تشغيلة أولى تُحمّي التطبيق (وضع التطوير بطيء في أول فتح)، ثم التسجيل
+  open_on start "$AL" "$LOC"; sleep 15
+  xcrun simctl terminate "$UDID" "$BID" || true
   xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT/$L/live.mov" >/dev/null 2>&1 &
   REC=$!
   sleep 1
-  SIMCTL_CHILD_DEMO=video xcrun simctl launch "$UDID" "$BID" -AppleLanguages "($AL)" -AppleLocale "$LOC" >/dev/null
-  sleep 32
+  open_on video "$AL" "$LOC"
+  sleep 40
   kill -INT "$REC"; wait "$REC" || true
   echo "$L video"
 done

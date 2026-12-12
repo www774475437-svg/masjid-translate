@@ -88,9 +88,9 @@ def video(lang, b):
     render(b, card_html(lang, 886, 1920), 886, 1920, intro)
     render(b, card_html(lang, 886, 1920, ending=True), 886, 1920, outro)
     out = d / 'preview-886x1920.mp4'
-    # 2.5 ث افتتاح، ثم 23 ث من التسجيل (بعد ثانيتين من فتح التطبيق)، ثم 2.5 ث ختام = 28 ث
+    # 2.5 ث افتتاح، ثم 23 ث من التسجيل (من الثانية 8، بعد فتح التطبيق)، ثم 2.5 ث ختام = 28 ث
     vf = ('[0:v]scale=886:1920,setsar=1,fps=30,format=yuv420p[a];'
-          '[1:v]trim=start=2:duration=23,setpts=PTS-STARTPTS,scale=886:-2,crop=886:1920:0:(ih-1920)/2,setsar=1,fps=30,format=yuv420p[b];'
+          '[1:v]fps=30,tpad=stop_mode=clone:stop_duration=30,trim=start=8:duration=23,setpts=PTS-STARTPTS,scale=886:-2,crop=886:1920:0:(ih-1920)/2,setsar=1,fps=30,format=yuv420p[b];'
           '[2:v]scale=886:1920,setsar=1,fps=30,format=yuv420p[c];[a][b][c]concat=n=3:v=1:a=0[v]')
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error',
                     '-loop', '1', '-t', '2.5', '-i', str(intro), '-i', str(mov), '-loop', '1', '-t', '2.5', '-i', str(outro),
