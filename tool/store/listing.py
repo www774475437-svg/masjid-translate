@@ -4,7 +4,7 @@
 # رمز لغة التطبيق -> رمز لغة متجر أبل
 LOC = {
     'ar': 'ar-SA', 'en': 'en-US', 'fr': 'fr-FR', 'es': 'es-ES', 'de': 'de-DE', 'it': 'it', 'tr': 'tr', 'id': 'id',
-    'ms': 'ms', 'ur': 'ur', 'hi': 'hi', 'bn': 'bn-BD', 'ru': 'ru', 'zh': 'zh-Hans', 'ja': 'ja',
+    'ms': 'ms', 'hi': 'hi', 'bn': 'bn-BD', 'ru': 'ru', 'zh': 'zh-Hans', 'ja': 'ja',
 }
 
 SHOTS = ['live', 'session', 'langs', 'history', 'start']
