@@ -25,6 +25,8 @@ UDID=$(xcrun simctl create shots "$DT" "$RT")
 xcrun simctl boot "$UDID"
 xcrun simctl bootstatus "$UDID" -b
 xcrun simctl ui "$UDID" appearance light
+# لقطة تمهيدية تُحمّى بها أداة التصوير
+limit 180 xcrun simctl io "$UDID" screenshot --type=png /tmp/warm.png >/dev/null 2>&1 || echo "warm-up shot slow"
 xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
   --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
 
@@ -74,7 +76,11 @@ for L in $LANGS; do
     open_on "$S" "$AL" "$LOC"
     wait_mark shown
     sleep 1
-    limit 60 xcrun simctl io "$UDID" screenshot --type=png "$OUT/$L/$S.png" >/dev/null || echo "shot failed"
+    # أول لقطة على جهاز جديد قد تتأخر؛ نعيد المحاولة حتى ثلاث مرات
+    for TRY in 1 2 3; do
+      limit 90 xcrun simctl io "$UDID" screenshot --type=png "$OUT/$L/$S.png" >/dev/null 2>&1 && [ -s "$OUT/$L/$S.png" ] && break
+      echo "shot failed $TRY"; sleep 3
+    done
     echo "$L $S"
   done
   # الفيديو: الصفحة المباشرة والجمل تُقال وتُترجم
