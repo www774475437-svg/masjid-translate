@@ -55,46 +55,13 @@ if TEAM and PROFILE:
 s = s.replace(anchor, extra)
 pbx.write_text(s)
 
-# ---------- الأيقونة (1024 بدون شفافية، يرسمها السكربت) ----------
-from PIL import Image, ImageDraw  # noqa: E402
-
-
-def draw_icon(size=1024):
-    S = 4  # رسم بدقة أعلى ثم تصغير لنعومة الحواف
-    n = size * S
-    img = Image.new('RGB', (n, n), (18, 78, 58))
-    g = ImageDraw.Draw(img)
-    gold = (226, 190, 110)
-    white = (247, 244, 233)
-    u = n / 100.0
-
-    def box(x0, y0, x1, y1):
-        return [x0 * u, y0 * u, x1 * u, y1 * u]
-
-    # قبّة
-    g.pieslice(box(26, 30, 74, 78), 180, 360, fill=white)
-    g.rectangle(box(26, 54, 74, 72), fill=white)
-    g.rectangle(box(20, 72, 80, 78), fill=white)
-    # كرة وهلال صغير فوق القبّة
-    g.ellipse(box(47.5, 20, 52.5, 25), fill=gold)
-    g.rectangle(box(49.2, 24, 50.8, 31), fill=gold)
-    # مئذنتان
-    for cx in (14, 86):
-        g.rectangle(box(cx - 3.2, 40, cx + 3.2, 78), fill=white)
-        g.polygon([(( cx - 4.5) * u, 40 * u), ((cx + 4.5) * u, 40 * u), (cx * u, 30 * u)], fill=white)
-        g.ellipse(box(cx - 1.4, 26.5, cx + 1.4, 29.3), fill=gold)
-    # باب القبّة
-    g.pieslice(box(43, 56, 57, 72), 180, 360, fill=(18, 78, 58))
-    g.rectangle(box(43, 64, 57, 78), fill=(18, 78, 58))
-    # خط ذهبي أسفل
-    g.rectangle(box(12, 80, 88, 82), fill=gold)
-    return img.resize((size, size), Image.LANCZOS)
-
-
-big = draw_icon()
-ic = ios / 'Runner/Assets.xcassets/AppIcon.appiconset'
+# ---------- الأيقونة: assets/icon.png (رسمها tool/make_icon.py) ----------
 import json  # noqa: E402
 
+from PIL import Image  # noqa: E402
+
+big = Image.open('assets/icon.png').convert('RGB')
+ic = ios / 'Runner/Assets.xcassets/AppIcon.appiconset'
 for e in json.loads((ic / 'Contents.json').read_text())['images']:
     if 'filename' not in e:
         continue

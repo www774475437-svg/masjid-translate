@@ -34,6 +34,17 @@ for name in ("build.gradle.kts", "build.gradle"):
         t = t.replace("flutter.minSdkVersion", "24")
         g.write_text(t, encoding="utf-8")
 
+# ── أيقونة الأندرويد ──
+try:
+    from PIL import Image
+    big = Image.open("assets/icon.png").convert("RGB")
+    for name, px in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}.items():
+        d = pathlib.Path(f"android/app/src/main/res/mipmap-{name}")
+        if d.exists():
+            big.resize((px, px), Image.LANCZOS).save(d / "ic_launcher.png")
+except ImportError:
+    print("Pillow missing: default Android icon kept")
+
 # ── آيفون (للمستقبل) ──
 plist = pathlib.Path("ios/Runner/Info.plist")
 if plist.exists():

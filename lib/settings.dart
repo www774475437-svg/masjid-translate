@@ -31,12 +31,24 @@ class AppSettings {
   String sourceLang;
   double fontSize;
 
+  /// المظهر: system (حسب الجهاز) / light / dark
+  String theme;
+
+  /// إظهار النص الأصلي صغيرًا تحت الترجمة أثناء المحاضرة.
+  bool showSrcLive;
+
+  /// إبقاء الشاشة مضيئة طوال المحاضرة.
+  bool keepScreenOn;
+
   AppSettings({
     this.engine = 'device',
     this.deepgramKey = '',
     this.geminiKey = '',
     this.sourceLang = 'en',
-    this.fontSize = 22,
+    this.fontSize = 24,
+    this.theme = 'system',
+    this.showSrcLive = false,
+    this.keepScreenOn = true,
   });
 
   SourceLang get lang =>
@@ -52,7 +64,10 @@ class AppSettings {
       deepgramKey: p.getString('deepgramKey') ?? '',
       geminiKey: p.getString('geminiKey') ?? '',
       sourceLang: p.getString('sourceLang') ?? 'en',
-      fontSize: p.getDouble('fontSize') ?? 22,
+      fontSize: p.getDouble('fontSize') ?? 24,
+      theme: p.getString('theme') ?? 'system',
+      showSrcLive: p.getBool('showSrcLive') ?? false,
+      keepScreenOn: p.getBool('keepScreenOn') ?? true,
     );
   }
 
@@ -63,5 +78,8 @@ class AppSettings {
     await p.setString('geminiKey', geminiKey.trim());
     await p.setString('sourceLang', sourceLang);
     await p.setDouble('fontSize', fontSize);
+    await p.setString('theme', theme);
+    await p.setBool('showSrcLive', showSrcLive);
+    await p.setBool('keepScreenOn', keepScreenOn);
   }
 }

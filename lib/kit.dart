@@ -1,0 +1,666 @@
+import 'dart:ui' show ImageFilter;
+
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+/// أدوات الشكل الموحّدة للتطبيق كله، على نسق «تبيان القرآن» و«منتقيات الشعر»:
+/// خلفية رمادية كإعدادات الآيفون، بطاقات بيضاء، أزرار زجاجية شفافة، ونبضة عند الضغط.
+
+const kBrown = Color(0xFF8A5E24);
+const kBrownLight = Color(0xFFD2B27A);
+const kGold = Color(0xFFC9A24A);
+const kInk = Color(0xFF1F1B14);
+
+bool isDark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
+Color accentOf(BuildContext c) => isDark(c) ? kBrownLight : kBrown;
+
+ThemeData buildTheme(bool dark) {
+  final bg = dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
+  final accent = dark ? kBrownLight : kBrown;
+  final scheme = ColorScheme.fromSeed(
+    seedColor: const Color(0xFF8A7A5E),
+    brightness: dark ? Brightness.dark : Brightness.light,
+  ).copyWith(
+    primary: accent,
+    secondary: kGold,
+    surface: dark ? const Color(0xFF151517) : Colors.white,
+    surfaceContainerLowest: dark ? const Color(0xFF000000) : Colors.white,
+    surfaceContainerLow: dark ? const Color(0xFF0B0B0D) : const Color(0xFFF2F2F7),
+    surfaceContainer: dark ? const Color(0xFF111113) : const Color(0xFFEFEFF4),
+    surfaceContainerHigh: dark ? const Color(0xFF17171A) : const Color(0xFFEAEAEF),
+    surfaceContainerHighest: dark ? const Color(0xFF1E1E22) : const Color(0xFFE4E4EA),
+    primaryContainer: accent.withValues(alpha: dark ? 0.30 : 0.16),
+    onPrimaryContainer: dark ? Colors.white : const Color(0xFF2A2318),
+    outline: dark ? const Color(0xFF6C6C70) : const Color(0xFF8E8E93),
+    outlineVariant: dark ? const Color(0xFF3A3A3C) : const Color(0xFFD1D1D6),
+    onSurfaceVariant: dark ? const Color(0xFFB9B9BE) : const Color(0xFF5C5C61),
+  );
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: bg,
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+    }),
+    appBarTheme: AppBarTheme(
+      backgroundColor: bg,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      centerTitle: true,
+      titleTextStyle: TextStyle(
+          fontSize: 17, fontWeight: FontWeight.w800, color: dark ? Colors.white : kInk),
+    ),
+    dividerTheme: DividerThemeData(color: dark ? Colors.white10 : const Color(0x1A000000)),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.all(Colors.white),
+      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected)
+          ? accent
+          : (dark ? const Color(0xFF39393D) : const Color(0xFFE9E9EA))),
+      trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+    ),
+  );
+}
+
+/// الزجاج: ما خلفه يظهر مموّهًا تحت حافة مضيئة.
+class Glass extends StatelessWidget {
+  final Widget child;
+  final double radius;
+  final double tint;
+  final bool lifted;
+  const Glass({super.key, required this.child, this.radius = 28, this.tint = 1, this.lifted = true});
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final r = BorderRadius.circular(radius);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: r,
+        boxShadow: lifted
+            ? [
+                BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.35 : 0.10), blurRadius: 22, offset: const Offset(0, 8)),
+                BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.2 : 0.04), blurRadius: 3, offset: const Offset(0, 1)),
+              ]
+            : null,
+      ),
+      child: ClipRRect(
+        borderRadius: r,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: r,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: dark
+                    ? [Colors.white.withValues(alpha: 0.16 * tint), Colors.white.withValues(alpha: 0.07 * tint)]
+                    : [Colors.white.withValues(alpha: 0.82 * tint), Colors.white.withValues(alpha: 0.62 * tint)],
+              ),
+              border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.18 : 0.9), width: 1.2),
+            ),
+            child: Material(type: MaterialType.transparency, child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// نبضة الزر تحت الإصبع: ينخفض قليلًا ثم يرتدّ.
+class Pulse extends StatefulWidget {
+  final Widget child;
+  final double low;
+  const Pulse({super.key, required this.child, this.low = 0.95});
+  @override
+  State<Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<Pulse> {
+  bool _down = false;
+  void _set(bool v) {
+    if (mounted && _down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (_) => _set(true),
+        onPointerUp: (_) => _set(false),
+        onPointerCancel: (_) => _set(false),
+        child: AnimatedScale(
+          scale: _down ? widget.low : 1,
+          duration: Duration(milliseconds: _down ? 90 : 460),
+          curve: _down ? Curves.easeOut : Curves.elasticOut,
+          child: widget.child,
+        ),
+      );
+}
+
+/// زر دائري زجاجي، بمقاس واحد في كل مكان.
+class GlassCircle extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback? onTap;
+  final double size;
+  final Color? color;
+  final String? tip;
+  const GlassCircle(this.icon, {super.key, this.onTap, this.size = 44, this.color, this.tip});
+  @override
+  Widget build(BuildContext context) {
+    final w = Glass(
+      radius: size / 2,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap == null
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                onTap!();
+              },
+        child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(icon, size: size * 0.48, color: color ?? (isDark(context) ? Colors.white : kInk))),
+      ),
+    );
+    final b = Pulse(low: 0.9, child: w);
+    return tip == null ? b : Tooltip(message: tip!, child: b);
+  }
+}
+
+/// زر الرجوع الدائري.
+class CrystalBack extends StatelessWidget {
+  final VoidCallback? onTap;
+  const CrystalBack({super.key, this.onTap});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.only(start: 10),
+        child: Center(
+          child: GlassCircle(Icons.chevron_right_rounded,
+              size: 38, tip: 'رجوع', onTap: onTap ?? () => Navigator.of(context).maybePop()),
+        ),
+      );
+}
+
+/// الزر الكبير: داكن ممتلئ، أو زجاجي ناعم.
+class SoftButton extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap;
+  final bool soft;
+  final double height;
+  final Color? color;
+  const SoftButton(
+      {super.key, required this.label, this.icon, this.onTap, this.soft = false, this.height = 54, this.color});
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final cs = Theme.of(context).colorScheme;
+    final ink = soft ? cs.onSurface : (color != null ? Colors.white : (dark ? Colors.black : Colors.white));
+    final r = BorderRadius.circular(height / 2);
+    final faces = soft
+        ? (dark
+            ? [Colors.white.withValues(alpha: 0.16), Colors.white.withValues(alpha: 0.08)]
+            : [Colors.white.withValues(alpha: 0.85), Colors.white.withValues(alpha: 0.62)])
+        : color != null
+            ? [color!.withValues(alpha: 0.95), color!.withValues(alpha: 0.82)]
+            : (dark
+                ? [const Color(0xFFF6F4EF).withValues(alpha: 0.95), const Color(0xFFE6E2DA).withValues(alpha: 0.88)]
+                : [const Color(0xFF332B20).withValues(alpha: 0.93), kInk.withValues(alpha: 0.86)]);
+    final edge = soft
+        ? (dark ? Colors.white.withValues(alpha: 0.18) : Colors.white.withValues(alpha: 0.95))
+        : Colors.white.withValues(alpha: dark ? 0.55 : 0.16);
+    return Pulse(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: r,
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.25 : 0.10), blurRadius: 16, offset: const Offset(0, 5))],
+        ),
+        child: ClipRRect(
+          borderRadius: r,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+            child: Material(
+              color: Colors.transparent,
+              child: Ink(
+                decoration: BoxDecoration(
+                  borderRadius: r,
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: faces),
+                  border: Border.all(color: edge, width: 1),
+                ),
+                child: InkWell(
+                  borderRadius: r,
+                  onTap: onTap == null
+                      ? null
+                      : () {
+                          HapticFeedback.lightImpact();
+                          onTap!();
+                        },
+                  child: SizedBox(
+                    height: height,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+                        if (icon != null) ...[Icon(icon, color: ink, size: 21), const SizedBox(width: 8)],
+                        Flexible(
+                            child: Text(label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: ink))),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// شريط تبويبات بعدسة تنزلق إلى المختار وتتبع الإصبع.
+class LensTabs extends StatefulWidget {
+  final List<String> items;
+  final int selected;
+  final ValueChanged<int> onChanged;
+  const LensTabs({super.key, required this.items, required this.selected, required this.onChanged});
+  @override
+  State<LensTabs> createState() => _LensTabsState();
+}
+
+class _LensTabsState extends State<LensTabs> {
+  int? _drag;
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final tone = accentOf(context);
+    final idle = dark ? const Color(0xFFB9AE96) : const Color(0xFF6E6A62);
+    final n = widget.items.length;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final at = _drag ?? widget.selected;
+    return Container(
+      height: 42,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: dark ? Colors.white.withValues(alpha: 0.07) : const Color(0x12000000),
+        borderRadius: BorderRadius.circular(21),
+      ),
+      child: LayoutBuilder(builder: (context, c) {
+        final w = c.maxWidth / n;
+        int idx(double dx) => ((rtl ? c.maxWidth - dx : dx) / w).floor().clamp(0, n - 1);
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (d) {
+            final i = idx(d.localPosition.dx);
+            if (i != widget.selected) {
+              HapticFeedback.selectionClick();
+              widget.onChanged(i);
+            }
+          },
+          onHorizontalDragStart: (d) => setState(() => _drag = idx(d.localPosition.dx)),
+          onHorizontalDragUpdate: (d) {
+            final i = idx(d.localPosition.dx);
+            if (i != _drag) {
+              HapticFeedback.selectionClick();
+              setState(() => _drag = i);
+            }
+          },
+          onHorizontalDragCancel: () => setState(() => _drag = null),
+          onHorizontalDragEnd: (_) {
+            final i = _drag;
+            setState(() => _drag = null);
+            if (i != null && i != widget.selected) widget.onChanged(i);
+          },
+          child: Stack(clipBehavior: Clip.none, children: [
+            AnimatedPositionedDirectional(
+              duration: Duration(milliseconds: _drag == null ? 340 : 150),
+              curve: _drag == null ? Curves.easeOutBack : Curves.easeOut,
+              start: at * w - (_drag == null ? 0 : 3),
+              top: _drag == null ? 0 : -3,
+              bottom: _drag == null ? 0 : -3,
+              width: w + (_drag == null ? 0 : 6),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: dark ? Colors.white.withValues(alpha: _drag == null ? 0.14 : 0.22) : Colors.white,
+                  borderRadius: BorderRadius.circular(19),
+                  boxShadow: [
+                    BoxShadow(
+                        color: Colors.black.withValues(alpha: _drag == null ? 0.08 : 0.18),
+                        blurRadius: _drag == null ? 8 : 16,
+                        offset: const Offset(0, 3))
+                  ],
+                ),
+              ),
+            ),
+            Row(children: [
+              for (var i = 0; i < n; i++)
+                Expanded(
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(widget.items[i],
+                          maxLines: 1,
+                          style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: i == at ? FontWeight.w800 : FontWeight.w600,
+                              color: i == at ? tone : idle)),
+                    ),
+                  ),
+                ),
+            ]),
+          ]),
+        );
+      }),
+    );
+  }
+}
+
+/// الشريط السفلي الزجاجي: عدسة تنزلق بين الأماكن وتتبع الإصبع.
+class NavBar extends StatefulWidget {
+  final List<(IconData, String)> items;
+  final int selected;
+  final ValueChanged<int> onTap;
+  const NavBar({super.key, required this.items, required this.selected, required this.onTap});
+  @override
+  State<NavBar> createState() => _NavBarState();
+}
+
+class _NavBarState extends State<NavBar> {
+  int? _drag;
+  double _dx = 0;
+  bool _touch = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final idle = dark ? const Color(0xFFEDE7D8) : kInk;
+    final tone = accentOf(context);
+    final n = widget.items.length;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final live = _drag != null;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 0, 22, 8),
+        child: SizedBox(
+          height: 66,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned.fill(child: Glass(radius: 33, tint: 0.8, child: const SizedBox.expand())),
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+                child: LayoutBuilder(builder: (context, c) {
+                  final w = c.maxWidth / n;
+                  double pos(double dx) => rtl ? c.maxWidth - dx : dx;
+                  int at(double dx) => (pos(dx) / w).floor().clamp(0, n - 1);
+                  const grow = 16.0;
+                  final lw = live ? w + grow : w;
+                  final start = live ? (_dx - lw / 2).clamp(-8.0, c.maxWidth - lw + 8.0) : widget.selected * w;
+                  return GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onHorizontalDragStart: (d) => setState(() {
+                      _touch = true;
+                      _dx = pos(d.localPosition.dx);
+                      _drag = at(d.localPosition.dx);
+                    }),
+                    onHorizontalDragUpdate: (d) {
+                      final i = at(d.localPosition.dx);
+                      if (i != _drag) HapticFeedback.selectionClick();
+                      setState(() {
+                        _dx = pos(d.localPosition.dx);
+                        _drag = i;
+                      });
+                    },
+                    onHorizontalDragCancel: () => setState(() {
+                      _touch = false;
+                      _drag = null;
+                    }),
+                    onHorizontalDragEnd: (_) {
+                      final i = _drag;
+                      setState(() {
+                        _touch = false;
+                        _drag = null;
+                      });
+                      if (i != null && i != widget.selected) widget.onTap(i);
+                    },
+                    child: Stack(clipBehavior: Clip.none, children: [
+                      AnimatedPositionedDirectional(
+                        duration: Duration(milliseconds: _touch ? 70 : (live ? 300 : 380)),
+                        curve: _touch ? Curves.linear : (live ? Curves.easeOutCubic : Curves.easeOutBack),
+                        start: start,
+                        top: live ? -8 : 0,
+                        bottom: live ? -8 : 0,
+                        width: lw,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween<double>(end: live ? 1 : 0),
+                            duration: const Duration(milliseconds: 240),
+                            curve: Curves.easeOut,
+                            builder: (_, t, __) => CustomPaint(painter: _DropPainter(t, dark)),
+                          ),
+                        ),
+                      ),
+                      Row(children: [
+                        for (var i = 0; i < n; i++)
+                          Expanded(
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(28),
+                              splashColor: Colors.transparent,
+                              highlightColor: Colors.transparent,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() {
+                                  _drag = i;
+                                  _dx = (i + 0.5) * w;
+                                });
+                                Future.delayed(const Duration(milliseconds: 380), () {
+                                  if (mounted && !_touch) setState(() => _drag = null);
+                                });
+                                widget.onTap(i);
+                              },
+                              child: AnimatedScale(
+                                scale: live && _drag == i ? 1.14 : 1,
+                                duration: const Duration(milliseconds: 180),
+                                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                  Icon(widget.items[i].$1,
+                                      size: 26,
+                                      color: (live ? _drag == i : widget.selected == i) ? tone : idle),
+                                  const SizedBox(height: 2),
+                                  Text(widget.items[i].$2,
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: (live ? _drag == i : widget.selected == i)
+                                              ? FontWeight.w800
+                                              : FontWeight.w700,
+                                          color: (live ? _drag == i : widget.selected == i) ? tone : idle)),
+                                ]),
+                              ),
+                            ),
+                          ),
+                      ]),
+                    ]),
+                  );
+                }),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _DropPainter extends CustomPainter {
+  final double t;
+  final bool dark;
+  const _DropPainter(this.t, this.dark);
+  @override
+  void paint(Canvas canvas, Size s) {
+    final rr = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(s.height / 2));
+    if (t < 1) {
+      canvas.drawRRect(
+          rr, Paint()..color = (dark ? Colors.white : Colors.black).withValues(alpha: (dark ? 0.12 : 0.065) * (1 - t)));
+    }
+    if (t <= 0) return;
+    canvas.drawRRect(
+        rr.shift(const Offset(0, 5)),
+        Paint()
+          ..color = Colors.black.withValues(alpha: (dark ? 0.40 : 0.16) * t)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
+    canvas.drawRRect(
+        rr,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: dark
+                ? [Colors.white.withValues(alpha: 0.30 * t), Colors.white.withValues(alpha: 0.12 * t)]
+                : [Colors.white.withValues(alpha: 0.98 * t), Colors.white.withValues(alpha: 0.72 * t)],
+          ).createShader(Offset.zero & s));
+    canvas.drawRRect(
+        rr.deflate(0.9),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8
+          ..shader = SweepGradient(colors: [
+            Colors.white.withValues(alpha: t),
+            const Color(0xFF8FD0FF).withValues(alpha: 0.85 * t),
+            Colors.white.withValues(alpha: t),
+            const Color(0xFFFFB7DA).withValues(alpha: 0.75 * t),
+            Colors.white.withValues(alpha: t),
+            const Color(0xFFFFE19A).withValues(alpha: 0.85 * t),
+            Colors.white.withValues(alpha: t),
+          ]).createShader(Offset.zero & s));
+  }
+
+  @override
+  bool shouldRepaint(_DropPainter o) => o.t != t || o.dark != dark;
+}
+
+/// مربع أيقونة صغير بلون ناعم، كصفوف إعدادات الآيفون.
+class IconSquare extends StatelessWidget {
+  final IconData icon;
+  final double size;
+  final Color? color;
+  const IconSquare(this.icon, {super.key, this.size = 32, this.color});
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? accentOf(context);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+          color: c.withValues(alpha: isDark(context) ? 0.18 : 0.12),
+          borderRadius: BorderRadius.circular(size * 0.28)),
+      child: Icon(icon, color: c, size: size * 0.58),
+    );
+  }
+}
+
+/// مجموعة بيضاء بزوايا مستديرة، وعنوانها فوقها.
+class GroupCard extends StatelessWidget {
+  final String? title;
+  final String? footer;
+  final List<Widget> children;
+  const GroupCard({super.key, this.title, this.footer, required this.children});
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    final items = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      items.add(children[i]);
+      if (i < children.length - 1) {
+        items.add(Divider(height: 1, thickness: 0.6, indent: 60, endIndent: 16, color: dark ? Colors.white10 : const Color(0x1A000000)));
+      }
+    }
+    final muted = dark ? const Color(0xFFB9AE96) : const Color(0xFF8C8577);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (title != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            child: Text(title!, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: muted)),
+          ),
+        Container(
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(22)),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: items),
+        ),
+        if (footer != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Text(footer!, style: TextStyle(fontSize: 12.5, height: 1.6, color: muted)),
+          ),
+      ]),
+    );
+  }
+}
+
+class GroupTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final Color? color;
+  const GroupTile(
+      {super.key, required this.icon, required this.title, this.subtitle, this.trailing, this.onTap, this.color});
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      onTap: onTap == null
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              onTap!();
+            },
+      leading: IconSquare(icon, color: color),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
+      subtitle: subtitle == null ? null : Text(subtitle!, style: const TextStyle(fontSize: 12.5, height: 1.5)),
+      trailing: trailing ??
+          (onTap != null
+              ? Icon(Icons.chevron_left_rounded, color: Theme.of(context).colorScheme.outline)
+              : null),
+    );
+  }
+}
+
+/// رسالة قصيرة تطفو أسفل الشاشة.
+void toast(BuildContext context, String msg) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(msg, textAlign: TextAlign.center),
+      margin: const EdgeInsets.fromLTRB(40, 0, 40, 96),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      duration: const Duration(seconds: 2),
+    ));
+}
+
+/// صفحة بعنوان كبير وزر رجوع دائري، على نسق صفحات التطبيق.
+class KitPage extends StatelessWidget {
+  final String title;
+  final List<Widget>? actions;
+  final Widget body;
+  final bool back;
+  final PreferredSizeWidget? bottom;
+  const KitPage({super.key, required this.title, required this.body, this.actions, this.back = true, this.bottom});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leadingWidth: back ? 56 : 0,
+          leading: back ? const CrystalBack() : null,
+          title: Text(title, overflow: TextOverflow.ellipsis),
+          actions: [...?actions, const SizedBox(width: 10)],
+          bottom: bottom,
+        ),
+        body: body,
+      );
+}

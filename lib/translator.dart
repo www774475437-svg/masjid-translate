@@ -30,6 +30,16 @@ class Translator {
     }
   }
 
+  /// ترجمة سريعة للجملة وهي تُقال (على الجهاز، بلا انتظار الإنترنت).
+  Future<String> translateQuick(String text) async {
+    if (text.trim().isEmpty) return '';
+    _ml ??= OnDeviceTranslator(
+      sourceLanguage: settings.lang.mlkit,
+      targetLanguage: TranslateLanguage.arabic,
+    );
+    return _ml!.translateText(text);
+  }
+
   Future<String> translate(String text, List<String> previous) async {
     if (text.trim().isEmpty) return '';
     if (settings.geminiKey.isNotEmpty) {
