@@ -153,7 +153,7 @@ class Matcher:
         ok = big >= 2 and (
             (len(hit) >= 4 and cov_a >= 0.6 and cov_q >= 0.45)
             or (len(hit) >= 3 and cov_a >= 0.8 and cov_q >= 0.8)
-            or (len(hit) >= 6 and cov_q >= 0.7 and big >= 3)
+            or (len(hit) >= 6 and cov_q >= 0.8 and big >= 3)
             or (len(hit) >= 5 and cov_q >= 0.9 and big >= 4)
             or (len(hit) >= 4 and cov_q >= 0.95 and big >= 3))
         return ok, 2 * cov_q + cov_a + 0.05 * big, cov_a, cov_q, big
@@ -184,6 +184,9 @@ class Matcher:
                 for v in self.vs:
                     at = [w for k in range(lo, hi + 1) for w in v[k]]
                     f = self._feat(q, qset, qw, at)
+                    # عدة آيات معًا: يجب أن تكون مقروءة في أغلبها، لا كلمات متفرقة منها
+                    if f[0] and hi > lo and f[2] < 0.5:
+                        continue
                     if f[0] and (best is None or f[1] > best[1]):
                         best = f
                 if best and (lo == hi or best[1] > found.get((a, a), (0,))[0] + 0.15):

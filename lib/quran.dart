@@ -161,8 +161,8 @@ class _Index {
     return _Index(pos, vs, post, df, idf);
   }
 
-  /// يعيد [صالحة؟، الدرجة].
-  (bool, double) _feat(List<int> q, Set<int> qset, double qw, List<int> at) {
+  /// يعيد [صالحة؟، الدرجة، نسبة ما قُرئ من الآية].
+  (bool, double, double) _feat(List<int> q, Set<int> qset, double qw, List<int> at) {
     final aset = at.toSet();
     var hit = 0;
     var mw = 0.0;
@@ -189,10 +189,10 @@ class _Index {
     final ok = big >= 2 &&
         ((hit >= 4 && covA >= 0.6 && covQ >= 0.45) ||
             (hit >= 3 && covA >= 0.8 && covQ >= 0.8) ||
-            (hit >= 6 && covQ >= 0.7 && big >= 3) ||
+            (hit >= 6 && covQ >= 0.8 && big >= 3) ||
             (hit >= 5 && covQ >= 0.9 && big >= 4) ||
             (hit >= 4 && covQ >= 0.95 && big >= 3));
-    return (ok, 2 * covQ + covA + 0.05 * big);
+    return (ok, 2 * covQ + covA + 0.05 * big, covA);
   }
 
   QuranHit? match(List<String> toks) {
@@ -222,7 +222,9 @@ class _Index {
         double? best;
         for (final v in vs) {
           final at = <int>[for (var k = lo; k <= hi; k++) ...v[k]];
-          final (ok, s) = _feat(q, qset, qw, at);
+          final (ok, s, covA) = _feat(q, qset, qw, at);
+          // عدة آيات معًا: يجب أن تكون مقروءة في أغلبها، لا كلمات متفرقة منها
+          if (ok && hi > lo && covA < 0.5) continue;
           if (ok && (best == null || s > best)) best = s;
         }
         if (best != null && (lo == hi || best > (found[(a, a)] ?? 0) + 0.15)) {
