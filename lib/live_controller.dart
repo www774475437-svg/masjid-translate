@@ -98,7 +98,7 @@ class LiveController extends ChangeNotifier {
     if (!fast) {
       // الفيديو: نخبر سكربت التصوير ليبدأ التسجيل، ثم ننتظر قليلًا قبل الكلام
       await demoMark('ready');
-      await Future.delayed(const Duration(seconds: 3));
+      await Future.delayed(const Duration(seconds: 6));
     }
     for (var i = 0; i < src.length && running; i++) {
       final words = src[i].split(' ');
@@ -109,7 +109,7 @@ class LiveController extends ChangeNotifier {
         final k = (tw.length * w / words.length).ceil();
         pendingAr = w < 3 ? '' : tw.take(k).join(' ');
         notifyListeners();
-        await Future.delayed(Duration(milliseconds: fast ? 30 : 260));
+        await Future.delayed(Duration(milliseconds: fast ? 30 : 290));
       }
       final seg = Segment(t: _segStart ?? 0, src: src[i], ar: dst[i]);
       _segStart = null;
