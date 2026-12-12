@@ -1443,7 +1443,7 @@ class _SessionPageState extends State<SessionPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: LensTabs(
-            items: [t('together'), t('translationOf', {'lang': langLabel(tgtLang)}), t('originalOf', {'lang': srcName}), t('bookmarked')],
+            items: [t('together'), langLabel(tgtLang), srcName, t('bookmarked')],
             selected: _view,
             onChanged: (i) => setState(() => _view = i),
           ),
