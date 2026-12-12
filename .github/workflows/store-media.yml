@@ -31,9 +31,8 @@ jobs:
           rm -rf test
           python3 -m pip install pillow --break-system-packages -q || python3 -m pip install pillow -q
           python3 tool/patch_ios.py
-          ruby tool/ios_lproj.rb || (sudo gem install xcodeproj && ruby tool/ios_lproj.rb)
           flutter pub get
-          flutter build ios --simulator --debug
+          flutter build ios --simulator --debug || (cd ios && pod install --repo-update && cd .. && flutter build ios --simulator --debug)
       - name: Take the pictures and films
         run: |
           LANGS='${{ inputs.langs }}'
