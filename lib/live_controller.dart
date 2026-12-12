@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'cloud.dart';
 import 'demo.dart';
 import 'i18n.dart';
 import 'models.dart';
@@ -69,9 +70,7 @@ class LiveController extends ChangeNotifier {
       _runDemo();
       return;
     }
-    final rec = settings.usesDeepgram
-        ? DeepgramRecognizer(settings.lang, settings.deepgramKey)
-        : DeviceRecognizer(settings.lang);
+    final rec = await _pickRecognizer();
     rec.onPartial = _onPartial;
     rec.onFinal = _onFinal;
     rec.onError = (m) {
@@ -91,6 +90,20 @@ class LiveController extends ChangeNotifier {
         : null;
     await rec.start(audioPath: path);
     await Store.save(s);
+  }
+
+  /// المحرّك القوي إن أمكن، وإلا محرّك الهاتف (مثلًا بلا إنترنت).
+  Future<Recognizer> _pickRecognizer() async {
+    if (!settings.usesDeepgram) return DeviceRecognizer(settings.lang);
+    final key = settings.deepgramKey.trim();
+    Future<String?> auth() async {
+      if (key.isNotEmpty) return 'Token $key';
+      final tk = await Cloud.deepgramToken();
+      return tk == null ? null : 'Bearer $tk';
+    }
+
+    if (await auth() == null) return DeviceRecognizer(settings.lang);
+    return DeepgramRecognizer(settings.lang, auth);
   }
 
   /// عرض للتصوير: الجمل تُقال كلمةً كلمة وتظهر ترجمتها.

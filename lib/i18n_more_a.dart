@@ -149,6 +149,8 @@ const Map<String, String> kFr = {
   "quranDetect": "Reconnaître les versets du Coran",
   "quranDetectSub": "Quand l'orateur récite un verset, son texte, son numéro et son tafsir s'affichent — hors ligne",
   "tafsirSource": "Al-Mukhtasar fi at-Tafsir — Centre Tafsir des études coraniques",
+  "keyOptional": "Facultatif : collez votre propre clé seulement si vous voulez utiliser votre compte. Sans elle, le moteur puissant intégré fonctionne.",
+  "preciseOn": "Chaque phrase est corrigée et traduite avec les bons termes islamiques.",
 };
 
 const Map<String, String> kEs = {
@@ -300,6 +302,8 @@ const Map<String, String> kEs = {
   "quranDetect": "Reconocer versículos del Corán",
   "quranDetectSub": "Cuando el orador recita un versículo, aparecen su texto, número y tafsir — sin conexión",
   "tafsirSource": "Al-Mukhtasar fi at-Tafsir — Centro Tafsir de Estudios Coránicos",
+  "keyOptional": "Opcional: pega tu propia clave solo si quieres usar tu cuenta. Sin ella funciona el motor potente integrado.",
+  "preciseOn": "Cada frase se corrige y se traduce con los términos islámicos correctos.",
 };
 
 const Map<String, String> kDe = {
@@ -451,6 +455,8 @@ const Map<String, String> kDe = {
   "quranDetect": "Koranverse erkennen",
   "quranDetectSub": "Rezitiert der Redner einen Vers, erscheinen Text, Nummer und Tafsir — offline",
   "tafsirSource": "Al-Mukhtasar fi at-Tafsir — Tafsir-Zentrum für Koranstudien",
+  "keyOptional": "Optional: Füge deinen eigenen Schlüssel nur ein, wenn du dein Konto nutzen willst. Ohne ihn arbeitet die eingebaute starke Engine.",
+  "preciseOn": "Jeder Satz wird korrigiert und mit den richtigen islamischen Begriffen übersetzt.",
 };
 
 const Map<String, String> kIt = {
@@ -602,6 +608,8 @@ const Map<String, String> kIt = {
   "quranDetect": "Riconosci i versetti del Corano",
   "quranDetectSub": "Quando l'oratore recita un versetto, compaiono testo, numero e tafsir — offline",
   "tafsirSource": "Al-Mukhtasar fi at-Tafsir — Centro Tafsir per gli studi coranici",
+  "keyOptional": "Facoltativo: incolla la tua chiave solo se vuoi usare il tuo account. Senza, funziona il motore potente integrato.",
+  "preciseOn": "Ogni frase viene corretta e tradotta con i giusti termini islamici.",
 };
 
 const Map<String, String> kTr = {
@@ -753,6 +761,8 @@ const Map<String, String> kTr = {
   "quranDetect": "Kur’an ayetlerini tanı",
   "quranDetectSub": "Konuşmacı bir ayet okuduğunda metni, numarası ve tefsiri görünür — çevrimdışı",
   "tafsirSource": "El-Muhtasar fi’t-Tefsir — Tefsir Kur’an Araştırmaları Merkezi",
+  "keyOptional": "İsteğe bağlı: Kendi hesabını kullanmak istersen anahtarını yapıştır. Anahtarsız da yerleşik güçlü motor çalışır.",
+  "preciseOn": "Her cümle düzeltilir ve doğru İslami terimlerle çevrilir.",
 };
 
 const Map<String, String> kId = {
@@ -904,6 +914,8 @@ const Map<String, String> kId = {
   "quranDetect": "Kenali ayat Al-Qur’an",
   "quranDetectSub": "Saat penceramah membaca ayat, teks, nomor dan tafsirnya muncul — tanpa internet",
   "tafsirSource": "Al-Mukhtashar fit-Tafsir — Pusat Tafsir Studi Al-Qur’an",
+  "keyOptional": "Opsional: tempel kunci Anda hanya jika ingin memakai akun sendiri. Tanpa itu, mesin kuat bawaan tetap bekerja.",
+  "preciseOn": "Setiap kalimat dikoreksi dan diterjemahkan dengan istilah Islam yang tepat.",
 };
 
 const Map<String, String> kMs = {
@@ -1055,6 +1067,8 @@ const Map<String, String> kMs = {
   "quranDetect": "Kenal pasti ayat al-Quran",
   "quranDetectSub": "Apabila penceramah membaca ayat, teks, nombor dan tafsirnya dipaparkan — luar talian",
   "tafsirSource": "Al-Mukhtasar fit-Tafsir — Pusat Tafsir Pengajian al-Quran",
+  "keyOptional": "Pilihan: tampal kunci anda hanya jika mahu menggunakan akaun sendiri. Tanpanya, enjin kuat terbina dalam tetap berfungsi.",
+  "preciseOn": "Setiap ayat dibetulkan dan diterjemah dengan istilah Islam yang betul.",
 };
 
 const Map<String, String> kSw = {
@@ -1206,4 +1220,6 @@ const Map<String, String> kSw = {
   "quranDetect": "Tambua aya za Qur’ani",
   "quranDetectSub": "Mzungumzaji akisoma aya, maandishi, namba na tafsiri yake huonekana — bila intaneti",
   "tafsirSource": "Al-Mukhtasar fi at-Tafsir — Kituo cha Tafsir cha Mafunzo ya Qur’ani",
+  "keyOptional": "Si lazima: bandika ufunguo wako tu ukitaka kutumia akaunti yako. Bila huo, injini yenye nguvu iliyojengwa ndani inafanya kazi.",
+  "preciseOn": "Kila sentensi husahihishwa na kutafsiriwa kwa istilahi sahihi za Kiislamu.",
 };

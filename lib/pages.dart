@@ -214,7 +214,7 @@ class _StartTabState extends State<StartTab> {
             GroupTile(
               icon: Icons.g_translate_rounded,
               title: t('translation'),
-              subtitle: st.geminiKey.isNotEmpty ? t('geminiSmart') : t('deviceTranslate'),
+              subtitle: st.usesGemini ? t('geminiSmart') : t('deviceTranslate'),
             ),
           ]),
           if (_last != null)
@@ -1789,7 +1789,7 @@ class _SettingsTabState extends State<SettingsTab> {
             GroupTile(
               icon: Icons.g_translate_rounded,
               title: t('translation'),
-              subtitle: st.geminiKey.isNotEmpty ? 'Gemini' : t('deviceTranslate'),
+              subtitle: st.usesGemini ? 'Gemini' : t('deviceTranslate'),
               onTap: () => _open(TranslationPage(settings: st)),
             ),
           ],
@@ -1970,7 +1970,7 @@ class _EnginePageState extends State<EnginePage> {
           if (st.engine == 'deepgram')
             GroupCard(
               title: t('dgKey'),
-              footer: t('dgFooter'),
+              footer: t('keyOptional'),
               children: [
                 Padding(
                   padding: const EdgeInsets.all(12),
@@ -2005,6 +2005,14 @@ class _TranslationPageState extends State<TranslationPage> {
     super.dispose();
   }
 
+  Widget _choice(String value, IconData icon, String title, String sub) => GroupTile(
+        icon: icon,
+        title: title,
+        subtitle: sub,
+        trailing: st.trEngine == value ? Icon(Icons.check_circle_rounded, color: accentOf(context)) : const SizedBox(width: 24),
+        onTap: () => setState(() => st.trEngine = value),
+      );
+
   @override
   Widget build(BuildContext context) => KitPage(
         title: t('translation'),
@@ -2017,11 +2025,16 @@ class _TranslationPageState extends State<TranslationPage> {
             GroupTile(
                 icon: Icons.auto_fix_high_rounded,
                 title: t('precise'),
-                subtitle: t('preciseSub')),
+                subtitle: t('preciseOn')),
           ]),
+          GroupCard(title: t('precise'), children: [
+            _choice('gemini', Icons.auto_fix_high_rounded, 'Gemini', t('geminiSmart')),
+            _choice('device', Icons.phone_iphone_rounded, t('deviceTranslate'), t('phoneEngineSub')),
+          ]),
+          if (st.trEngine == 'gemini')
           GroupCard(
             title: t('geminiKey'),
-            footer: t('geminiFooter'),
+            footer: t('keyOptional'),
             children: [
               Padding(
                 padding: const EdgeInsets.all(12),

@@ -152,6 +152,8 @@ const Map<String, String> kAr = {
   'quranDetect': 'التعرّف على الآيات',
   'quranDetectSub': 'إذا قرأ الخطيب آية يظهر نصها ورقمها وتفسيرها، بلا إنترنت',
   'tafsirSource': 'المختصر في التفسير — مركز تفسير للدراسات القرآنية',
+  'keyOptional': 'اختياري: ضع مفتاحك إن أردت استعمال حسابك الخاص. بدونه يعمل المحرّك القوي المدمج في التطبيق.',
+  'preciseOn': 'تُصحَّح الجملة وتُترجم بالمصطلحات الشرعية الصحيحة.',
 };
 
 const Map<String, String> kEn = {
@@ -306,4 +308,6 @@ const Map<String, String> kEn = {
   'quranDetect': 'Recognize Quran verses',
   'quranDetectSub': 'When the speaker recites a verse, its text, number and tafsir appear — works offline',
   'tafsirSource': 'Al-Mukhtasar fi at-Tafsir — Tafsir Center for Quranic Studies',
+  'keyOptional': 'Optional: paste your own key only if you want to use your own account. Without it, the built-in strong engine works.',
+  'preciseOn': 'Each sentence is corrected and translated with the right Islamic terms.',
 };

@@ -41,8 +41,11 @@ SourceLang langOf(String code) => sourceLangs.firstWhere((l) => l.code == code, 
 
 class AppSettings {
   /// 'device' = محرّك الهاتف المجاني (بلا تسجيل صوت)
-  /// 'deepgram' = محرّك قوي عبر الإنترنت مع تسجيل الصوت
+  /// 'deepgram' = المحرّك القوي عبر الإنترنت مع تسجيل الصوت (الافتراضي)
   String engine;
+
+  /// الترجمة الدقيقة بعد اكتمال الجملة: 'gemini' (الافتراضي) أو 'device'
+  String trEngine;
   String deepgramKey;
   String geminiKey;
   String sourceLang;
@@ -68,7 +71,8 @@ class AppSettings {
   bool quranDetect;
 
   AppSettings({
-    this.engine = 'device',
+    this.engine = 'deepgram',
+    this.trEngine = 'gemini',
     this.deepgramKey = '',
     this.geminiKey = '',
     this.sourceLang = 'en',
@@ -85,7 +89,9 @@ class AppSettings {
   SourceLang get lang => langOf(sourceLang);
   SourceLang get target => langOf(targetLang);
 
-  bool get usesDeepgram => engine == 'deepgram' && deepgramKey.isNotEmpty && lang.deepgramCode != null;
+  /// المحرّك القوي يعمل بلا مفتاح (عبر خادم التطبيق)، أو بمفتاح المستخدم إن وضعه.
+  bool get usesDeepgram => engine == 'deepgram' && lang.deepgramCode != null;
+  bool get usesGemini => trEngine == 'gemini';
 
   void swap() {
     final t = sourceLang;
@@ -108,7 +114,8 @@ class AppSettings {
 
   static Future<AppSettings> _read(SharedPreferences p) async {
     return AppSettings(
-      engine: p.getString('engine') ?? 'device',
+      engine: p.getString('engine2') ?? 'deepgram',
+      trEngine: p.getString('trEngine') ?? 'gemini',
       deepgramKey: p.getString('deepgramKey') ?? '',
       geminiKey: p.getString('geminiKey') ?? '',
       sourceLang: p.getString('sourceLang') ?? 'en',
@@ -125,7 +132,8 @@ class AppSettings {
 
   Future<void> save() async {
     final p = await SharedPreferences.getInstance();
-    await p.setString('engine', engine);
+    await p.setString('engine2', engine);
+    await p.setString('trEngine', trEngine);
     await p.setString('deepgramKey', deepgramKey.trim());
     await p.setString('geminiKey', geminiKey.trim());
     await p.setString('sourceLang', sourceLang);

@@ -126,7 +126,9 @@ class DeviceRecognizer extends Recognizer {
 /// ويسجّل صوت المحاضرة كاملًا في ملف على الجهاز.
 class DeepgramRecognizer extends Recognizer {
   final SourceLang lang;
-  final String apiKey;
+
+  /// يعيد قيمة الترويسة Authorization لكل اتصال: «Token مفتاح» أو «Bearer مفتاح مؤقت».
+  final Future<String?> Function() auth;
   final _rec = AudioRecorder();
   IOWebSocketChannel? _ws;
   StreamSubscription<Uint8List>? _audioSub;
@@ -134,7 +136,7 @@ class DeepgramRecognizer extends Recognizer {
   String _buf = '';
   bool _active = false;
 
-  DeepgramRecognizer(this.lang, this.apiKey);
+  DeepgramRecognizer(this.lang, this.auth);
 
   @override
   bool get records => true;
@@ -180,8 +182,10 @@ class DeepgramRecognizer extends Recognizer {
     final uri = Uri.https('api.deepgram.com', '/v1/listen', q)
         .replace(scheme: 'wss');
     try {
+      final a = await auth();
+      if (a == null) throw Exception('no auth');
       final ws = IOWebSocketChannel.connect(uri,
-          headers: {'Authorization': 'Token $apiKey'},
+          headers: {'Authorization': a},
           pingInterval: const Duration(seconds: 10));
       await ws.ready;
       _ws = ws;

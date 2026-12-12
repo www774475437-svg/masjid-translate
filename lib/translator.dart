@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:google_mlkit_translation/google_mlkit_translation.dart';
 import 'package:http/http.dart' as http;
 
+import 'cloud.dart';
 import 'settings.dart';
 
 /// يترجم كل جملة إلى العربية.
@@ -45,11 +46,11 @@ class Translator {
 
   Future<String> translate(String text, List<String> previous) async {
     if (text.trim().isEmpty) return '';
-    if (settings.geminiKey.isNotEmpty) {
+    if (settings.usesGemini) {
       try {
         return await _gemini(text, previous);
       } catch (_) {
-        // عند أي خلل نرجع إلى ترجمة الجهاز
+        // عند أي خلل (مثل انقطاع الإنترنت) نرجع إلى ترجمة الجهاز
       }
     }
     return _device.translateText(text);
@@ -71,6 +72,8 @@ class Translator {
         '${arabic ? 'write its original Arabic wording if you are certain of it' : 'translate its meaning faithfully'}. '
         'Return ONLY the ${to.englishName} translation of the sentence, nothing else.\n\n'
         '${ctx}Sentence:\n$text';
+    // بلا مفتاح شخصي: عبر خادم التطبيق الذي يحفظ المفتاح
+    if (settings.geminiKey.trim().isEmpty) return Cloud.gemini(prompt);
     final uri = Uri.parse(
         'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${settings.geminiKey}');
     final res = await http
