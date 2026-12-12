@@ -322,12 +322,12 @@ class Quran {
   /// «المختصر في التفسير» للآية: 'ar' أو 'en'.
   Future<String> tafsir(int g, String lang) async {
     final l = lang == 'ar' ? 'ar' : 'en';
-    var t = _tafsir[l];
-    if (t == null) {
+    if (!_tafsir.containsKey(l)) {
       final b = await rootBundle.load('assets/quran/tafsir_$l.json.gz');
-      t = await compute(_decodeList, b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes));
-      _tafsir[l] = t;
+      final List<String> list = await compute(_decodeList, b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes));
+      _tafsir[l] = list;
     }
+    final List<String> t = _tafsir[l]!;
     return g >= 0 && g < t.length ? t[g] : '';
   }
 }
