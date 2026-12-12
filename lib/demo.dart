@@ -12,6 +12,15 @@ import 'models.dart';
 String kDemo = const String.fromEnvironment('DEMO');
 bool get isDemo => kDemo.isNotEmpty;
 
+/// علامة لسكربت التصوير: الصفحة ظهرت (shown) أو الفيديو جاهز للتسجيل (ready).
+Future<void> demoMark(String name) async {
+  if (!isDemo) return;
+  try {
+    final d = await getApplicationDocumentsDirectory();
+    await File('${d.path}/$name.mark').writeAsString('1');
+  } catch (_) {}
+}
+
 Future<void> loadDemo() async {
   if (kDemo.isNotEmpty) return;
   kDemo = Platform.environment['DEMO'] ?? '';

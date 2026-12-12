@@ -59,6 +59,10 @@ class _RootShellState extends State<RootShell> {
         await Future.delayed(const Duration(milliseconds: 400));
         if (mounted) pickLanguage(context, title: t('targetLangTitle'), current: st.targetLang, exclude: st.sourceLang);
     }
+    if (kDemo != 'video' && kDemo != 'live') {
+      await Future.delayed(const Duration(seconds: 3));
+      demoMark('shown');
+    }
   }
 
   void _go(int i) {

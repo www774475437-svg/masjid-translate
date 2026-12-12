@@ -95,6 +95,11 @@ class LiveController extends ChangeNotifier {
   Future<void> _runDemo() async {
     final src = demoSentences(settings.lang.code), dst = demoSentences(settings.target.code);
     final fast = kDemo == 'live';
+    if (!fast) {
+      // الفيديو: نخبر سكربت التصوير ليبدأ التسجيل، ثم ننتظر قليلًا قبل الكلام
+      await demoMark('ready');
+      await Future.delayed(const Duration(seconds: 3));
+    }
     for (var i = 0; i < src.length && running; i++) {
       final words = src[i].split(' ');
       final tw = dst[i].split(' ');
@@ -119,6 +124,8 @@ class LiveController extends ChangeNotifier {
         final tl = dst.last.split(' ');
         pendingAr = tl.take((tl.length * 0.7).ceil()).join(' ');
         notifyListeners();
+        await Future.delayed(const Duration(seconds: 3));
+        await demoMark('shown');
         return;
       }
       await Future.delayed(Duration(milliseconds: fast ? 30 : 700));

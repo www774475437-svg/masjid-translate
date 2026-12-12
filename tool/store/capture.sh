@@ -39,7 +39,20 @@ open_on() {
   DATA=$(xcrun simctl get_app_container "$UDID" "$BID" data)
   mkdir -p "$DATA/Documents"
   echo "$S" > "$DATA/Documents/demo.txt"
+  rm -f "$DATA/Documents/"*.mark
   SIMCTL_CHILD_DEMO="$S" xcrun simctl launch "$UDID" "$BID" -AppleLanguages "($AL)" -AppleLocale "$LOC" >/dev/null
+}
+
+# ينتظر علامة يكتبها التطبيق (shown أو ready)، حتى 150 ثانية
+wait_mark() {
+  local DATA
+  DATA=$(xcrun simctl get_app_container "$UDID" "$BID" data)
+  for _ in $(seq 1 300); do
+    [ -f "$DATA/Documents/$1.mark" ] && return 0
+    sleep 0.5
+  done
+  echo "no $1 mark"
+  return 0
 }
 
 for L in $LANGS; do
@@ -49,20 +62,19 @@ for L in $LANGS; do
   for S in live session langs history start; do
     fresh
     open_on "$S" "$AL" "$LOC"
-    sleep 24
+    wait_mark shown
+    sleep 1
     xcrun simctl io "$UDID" screenshot --type=png "$OUT/$L/$S.png" >/dev/null
     echo "$L $S"
   done
   # الفيديو: الصفحة المباشرة والجمل تُقال وتُترجم
   fresh
-  # تشغيلة أولى تُحمّي التطبيق (وضع التطوير بطيء في أول فتح)، ثم التسجيل
-  open_on start "$AL" "$LOC"; sleep 15
-  xcrun simctl terminate "$UDID" "$BID" || true
+  # يُفتح التطبيق على الصفحة المباشرة، وحين يكتب علامة ready يبدأ التسجيل
+  open_on video "$AL" "$LOC"
+  wait_mark ready
   xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT/$L/live.mov" >/dev/null 2>&1 &
   REC=$!
-  sleep 1
-  open_on video "$AL" "$LOC"
-  sleep 40
+  sleep 34
   kill -INT "$REC"; wait "$REC" || true
   echo "$L video"
 done
