@@ -31,6 +31,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icon.png
+    - assets/quran/
   fonts:
     - family: Tajawal
       fonts:
@@ -38,3 +39,6 @@ flutter:
           weight: 500
         - asset: assets/fonts/Tajawal-Bold.ttf
           weight: 700
+    - family: UthmanicHafs
+      fonts:
+        - asset: assets/fonts/UthmanicHafs.ttf

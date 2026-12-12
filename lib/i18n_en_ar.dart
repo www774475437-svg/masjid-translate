@@ -146,6 +146,12 @@ const Map<String, String> kAr = {
   'duration': 'المدة',
   'words': '{n} كلمة',
   'stats': '{a}  •  {b}  •  {c}',
+  'tafsirBtn': 'التفسير',
+  'tafsirTitle': 'المختصر في التفسير',
+  'copy': 'نسخ',
+  'quranDetect': 'التعرّف على الآيات',
+  'quranDetectSub': 'إذا قرأ الخطيب آية يظهر نصها ورقمها وتفسيرها، بلا إنترنت',
+  'tafsirSource': 'المختصر في التفسير — مركز تفسير للدراسات القرآنية',
 };
 
 const Map<String, String> kEn = {
@@ -294,4 +300,10 @@ const Map<String, String> kEn = {
   'duration': 'Duration',
   'words': '{n} words',
   'stats': '{a}  •  {b}  •  {c}',
+  'tafsirBtn': 'Tafsir',
+  'tafsirTitle': 'Al-Mukhtasar fi at-Tafsir',
+  'copy': 'Copy',
+  'quranDetect': 'Recognize Quran verses',
+  'quranDetectSub': 'When the speaker recites a verse, its text, number and tafsir appear — works offline',
+  'tafsirSource': 'Al-Mukhtasar fi at-Tafsir — Tafsir Center for Quranic Studies',
 };

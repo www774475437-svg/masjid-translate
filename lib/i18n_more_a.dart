@@ -143,6 +143,12 @@ const Map<String, String> kFr = {
   "privacy": "Confidentialité",
   "duration": "Durée",
   "words": "{n} mots",
+  "tafsirBtn": "Tafsir",
+  "tafsirTitle": "Al-Mukhtasar fi at-Tafsir",
+  "copy": "Copier",
+  "quranDetect": "Reconnaître les versets du Coran",
+  "quranDetectSub": "Quand l'orateur récite un verset, son texte, son numéro et son tafsir s'affichent — hors ligne",
+  "tafsirSource": "Al-Mukhtasar fi at-Tafsir — Centre Tafsir des études coraniques",
 };
 
 const Map<String, String> kEs = {
@@ -288,6 +294,12 @@ const Map<String, String> kEs = {
   "privacy": "Privacidad",
   "duration": "Duración",
   "words": "{n} palabras",
+  "tafsirBtn": "Tafsir",
+  "tafsirTitle": "Al-Mukhtasar fi at-Tafsir",
+  "copy": "Copiar",
+  "quranDetect": "Reconocer versículos del Corán",
+  "quranDetectSub": "Cuando el orador recita un versículo, aparecen su texto, número y tafsir — sin conexión",
+  "tafsirSource": "Al-Mukhtasar fi at-Tafsir — Centro Tafsir de Estudios Coránicos",
 };
 
 const Map<String, String> kDe = {
@@ -433,6 +445,12 @@ const Map<String, String> kDe = {
   "privacy": "Datenschutz",
   "duration": "Dauer",
   "words": "{n} Wörter",
+  "tafsirBtn": "Tafsir",
+  "tafsirTitle": "Al-Mukhtasar fi at-Tafsir",
+  "copy": "Kopieren",
+  "quranDetect": "Koranverse erkennen",
+  "quranDetectSub": "Rezitiert der Redner einen Vers, erscheinen Text, Nummer und Tafsir — offline",
+  "tafsirSource": "Al-Mukhtasar fi at-Tafsir — Tafsir-Zentrum für Koranstudien",
 };
 
 const Map<String, String> kIt = {
@@ -578,6 +596,12 @@ const Map<String, String> kIt = {
   "privacy": "Privacy",
   "duration": "Durata",
   "words": "{n} parole",
+  "tafsirBtn": "Tafsir",
+  "tafsirTitle": "Al-Mukhtasar fi at-Tafsir",
+  "copy": "Copia",
+  "quranDetect": "Riconosci i versetti del Corano",
+  "quranDetectSub": "Quando l'oratore recita un versetto, compaiono testo, numero e tafsir — offline",
+  "tafsirSource": "Al-Mukhtasar fi at-Tafsir — Centro Tafsir per gli studi coranici",
 };
 
 const Map<String, String> kTr = {
@@ -723,6 +747,12 @@ const Map<String, String> kTr = {
   "privacy": "Gizlilik",
   "duration": "Süre",
   "words": "{n} kelime",
+  "tafsirBtn": "Tefsir",
+  "tafsirTitle": "El-Muhtasar fi’t-Tefsir",
+  "copy": "Kopyala",
+  "quranDetect": "Kur’an ayetlerini tanı",
+  "quranDetectSub": "Konuşmacı bir ayet okuduğunda metni, numarası ve tefsiri görünür — çevrimdışı",
+  "tafsirSource": "El-Muhtasar fi’t-Tefsir — Tefsir Kur’an Araştırmaları Merkezi",
 };
 
 const Map<String, String> kId = {
@@ -868,6 +898,12 @@ const Map<String, String> kId = {
   "privacy": "Privasi",
   "duration": "Durasi",
   "words": "{n} kata",
+  "tafsirBtn": "Tafsir",
+  "tafsirTitle": "Al-Mukhtashar fit-Tafsir",
+  "copy": "Salin",
+  "quranDetect": "Kenali ayat Al-Qur’an",
+  "quranDetectSub": "Saat penceramah membaca ayat, teks, nomor dan tafsirnya muncul — tanpa internet",
+  "tafsirSource": "Al-Mukhtashar fit-Tafsir — Pusat Tafsir Studi Al-Qur’an",
 };
 
 const Map<String, String> kMs = {
@@ -1013,6 +1049,12 @@ const Map<String, String> kMs = {
   "privacy": "Privasi",
   "duration": "Tempoh",
   "words": "{n} perkataan",
+  "tafsirBtn": "Tafsir",
+  "tafsirTitle": "Al-Mukhtasar fit-Tafsir",
+  "copy": "Salin",
+  "quranDetect": "Kenal pasti ayat al-Quran",
+  "quranDetectSub": "Apabila penceramah membaca ayat, teks, nombor dan tafsirnya dipaparkan — luar talian",
+  "tafsirSource": "Al-Mukhtasar fit-Tafsir — Pusat Tafsir Pengajian al-Quran",
 };
 
 const Map<String, String> kSw = {
@@ -1158,4 +1200,10 @@ const Map<String, String> kSw = {
   "privacy": "Faragha",
   "duration": "Muda",
   "words": "maneno {n}",
+  "tafsirBtn": "Tafsiri",
+  "tafsirTitle": "Al-Mukhtasar fi at-Tafsir",
+  "copy": "Nakili",
+  "quranDetect": "Tambua aya za Qur’ani",
+  "quranDetectSub": "Mzungumzaji akisoma aya, maandishi, namba na tafsiri yake huonekana — bila intaneti",
+  "tafsirSource": "Al-Mukhtasar fi at-Tafsir — Kituo cha Tafsir cha Mafunzo ya Qur’ani",
 };

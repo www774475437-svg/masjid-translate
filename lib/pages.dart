@@ -13,6 +13,8 @@ import 'i18n.dart';
 import 'kit.dart';
 import 'live_controller.dart';
 import 'models.dart';
+import 'quran.dart';
+import 'verse_ui.dart';
 import 'settings.dart';
 import 'translator.dart';
 
@@ -554,6 +556,8 @@ class _LivePageState extends State<LivePage> {
                       return _LiveCard(
                         ar: s.ar,
                         src: s.src,
+                        q: s.q,
+                        arabicTarget: st.target.code == 'ar',
                         fontSize: st.fontSize,
                         showSrc: st.showSrcLive,
                         rtlOut: st.target.rtl,
@@ -703,11 +707,15 @@ class _LiveCard extends StatelessWidget {
   final double fontSize;
   final bool showSrc, current, faded;
   final bool rtlOut, rtlSrc;
+  final List<int>? q; // الآية التي قرأها المحاضر إن وُجدت
+  final bool arabicTarget;
   const _LiveCard(
       {required this.ar,
       required this.src,
       required this.fontSize,
       required this.showSrc,
+      this.q,
+      this.arabicTarget = true,
       this.rtlOut = true,
       this.rtlSrc = false,
       this.current = false,
@@ -774,6 +782,7 @@ class _LiveCard extends StatelessWidget {
                 textDirection: rtlSrc ? TextDirection.rtl : TextDirection.ltr,
                 style: TextStyle(fontFamily: fontFor(src), fontSize: math.max(13, fontSize * 0.58), height: 1.5, color: cs.onSurfaceVariant)),
           ],
+          if (q != null) VerseBlock(q: q!, arabicTarget: arabicTarget, fontSize: fontSize),
         ]),
       ),
     );
@@ -1151,6 +1160,31 @@ class _SessionPageState extends State<SessionPage> {
   void initState() {
     super.initState();
     _initAudio();
+    _initQuran();
+  }
+
+  /// يحمّل القرآن، ويتعرّف على الآيات في المحاضرات القديمة التي سُجّلت قبل هذه الميزة.
+  Future<void> _initQuran() async {
+    final has = s.segments.any((e) => e.q != null);
+    if (!has && !widget.settings.quranDetect) return;
+    try {
+      await Quran.I.load();
+    } catch (_) {
+      return;
+    }
+    var changed = false;
+    if (widget.settings.quranDetect) {
+      for (var i = 0; i < s.segments.length; i++) {
+        if (s.segments[i].q != null) continue;
+        final hit = findVerseAt(s, i);
+        if (hit != null) {
+          s.segments[i].q = [hit.lo, hit.hi];
+          changed = true;
+        }
+      }
+    }
+    if (changed) await Store.save(s);
+    if (mounted) setState(() {});
   }
 
   Future<void> _initAudio() async {
@@ -1185,6 +1219,10 @@ class _SessionPageState extends State<SessionPage> {
       if (only && !e.marked) continue;
       if (view != 2) b.writeln(e.ar);
       if (view != 1) b.writeln(e.src);
+      final q = e.q;
+      if (q != null && Quran.I.ready) {
+        b.writeln('﴿${versesText(q[0], q[1])}﴾ [${Quran.I.refAr(q[0], q[1])}]');
+      }
       if (view == 0) b.writeln();
     }
     return b.toString().trim();
@@ -1525,6 +1563,7 @@ class _SessionPageState extends State<SessionPage> {
                                     fontSize: view == 2 ? fs * 0.8 : math.max(14, fs * 0.62),
                                     height: 1.55,
                                     color: view == 2 ? cs.onSurface : cs.onSurfaceVariant)),
+                          if (e.q != null) VerseBlock(q: e.q!, arabicTarget: tgtLang.code == 'ar', fontSize: fs * 0.88),
                         ]),
                       ),
                     );
@@ -1811,6 +1850,18 @@ class _SettingsTabState extends State<SettingsTab> {
               value: st.showSrcLive,
               onChanged: (v) {
                 st.showSrcLive = v;
+                _save();
+              },
+            ),
+          ),
+          GroupTile(
+            icon: Icons.menu_book_rounded,
+            title: t('quranDetect'),
+            subtitle: t('quranDetectSub'),
+            trailing: Switch(
+              value: st.quranDetect,
+              onChanged: (v) {
+                st.quranDetect = v;
                 _save();
               },
             ),

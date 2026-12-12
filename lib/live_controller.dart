@@ -6,6 +6,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'demo.dart';
 import 'i18n.dart';
 import 'models.dart';
+import 'quran.dart';
 import 'recognizers.dart';
 import 'settings.dart';
 import 'translator.dart';
@@ -48,6 +49,7 @@ class LiveController extends ChangeNotifier {
 
   Future<void> start() async {
     error = null;
+    if (settings.quranDetect) unawaited(Quran.I.load().catchError((_) {})); // يُحمَّل في الخلفية
     final now = DateTime.now();
     final s = Session(
       id: now.millisecondsSinceEpoch.toString(),
@@ -312,9 +314,16 @@ class LiveController extends ChangeNotifier {
       } catch (_) {
         if (seg.ar.isEmpty) seg.ar = '…';
       }
+      _findVerse(s, seg);
       notifyListeners();
       await Store.save(s);
     });
+  }
+
+  void _findVerse(Session s, Segment seg) {
+    if (!settings.quranDetect) return;
+    final hit = findVerseAt(s, s.segments.indexOf(seg));
+    if (hit != null) seg.q = [hit.lo, hit.hi];
   }
 
   Future<Session?> stop() async {

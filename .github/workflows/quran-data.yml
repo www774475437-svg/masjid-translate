@@ -1,0 +1,43 @@
+name: تجهيز بيانات القرآن (مرة واحدة)
+
+# يعمل مرة واحدة عند تغيير أدوات القرآن فقط، فيبني الملفات ويحفظها في المستودع،
+# ثم لا يحتاجها التطبيق إلى أي إنترنت.
+on:
+  push:
+    branches: [main]
+    paths:
+      - tool/quran/**
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: quran-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: تنزيل المصادر
+        run: python3 tool/quran/fetch_sources.py qdata
+      - name: تقسيم القرآن وحفظه
+        run: python3 tool/quran/build_quran.py qdata
+      - name: حفظ الملفات في المستودع
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "www774475437-svg"
+          git config user.email "www774475437-svg@users.noreply.github.com"
+          git add assets/quran
+          if git diff --cached --quiet; then
+            echo "لا تغيير"
+            exit 0
+          fi
+          git commit -m "بيانات القرآن: الترجمات والتفسير والفهرس"
+          git push
+          gh workflow run build.yml --ref main

@@ -64,6 +64,9 @@ class AppSettings {
   /// إبقاء الشاشة مضيئة طوال المحاضرة.
   bool keepScreenOn;
 
+  /// التعرّف على الآيات التي يقرؤها الخطيب وإظهار نصها وتفسيرها.
+  bool quranDetect;
+
   AppSettings({
     this.engine = 'device',
     this.deepgramKey = '',
@@ -76,6 +79,7 @@ class AppSettings {
     this.theme = 'system',
     this.showSrcLive = false,
     this.keepScreenOn = true,
+    this.quranDetect = true,
   });
 
   SourceLang get lang => langOf(sourceLang);
@@ -115,6 +119,7 @@ class AppSettings {
       theme: p.getString('theme') ?? 'system',
       showSrcLive: p.getBool('showSrcLive') ?? false,
       keepScreenOn: p.getBool('keepScreenOn') ?? true,
+      quranDetect: p.getBool('quranDetect') ?? true,
     );
   }
 
@@ -132,5 +137,6 @@ class AppSettings {
     await p.setString('theme', theme);
     await p.setBool('showSrcLive', showSrcLive);
     await p.setBool('keepScreenOn', keepScreenOn);
+    await p.setBool('quranDetect', quranDetect);
   }
 }

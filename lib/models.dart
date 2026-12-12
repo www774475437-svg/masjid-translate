@@ -10,15 +10,20 @@ class Segment {
   String ar;
   bool marked;
 
-  Segment({required this.t, required this.src, this.ar = '', this.marked = false});
+  /// الآية (أو الآيات المتتالية) التي قرأها المتكلّم في هذه الجملة: [أولها، آخرها]
+  /// بالترقيم الكلّي للمصحف (0 إلى 6235)، أو null إن لم تكن آية.
+  List<int>? q;
 
-  Map<String, dynamic> toJson() => {'t': t, 'src': src, 'ar': ar, if (marked) 'm': true};
+  Segment({required this.t, required this.src, this.ar = '', this.marked = false, this.q});
+
+  Map<String, dynamic> toJson() => {'t': t, 'src': src, 'ar': ar, if (marked) 'm': true, if (q != null) 'q': q};
 
   factory Segment.fromJson(Map<String, dynamic> j) => Segment(
         t: (j['t'] ?? 0) as int,
         src: (j['src'] ?? j['en'] ?? '') as String,
         ar: (j['ar'] ?? '') as String,
         marked: (j['m'] ?? false) as bool,
+        q: j['q'] is List && (j['q'] as List).length == 2 ? List<int>.from(j['q'] as List) : null,
       );
 }
 

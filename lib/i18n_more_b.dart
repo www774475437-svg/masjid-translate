@@ -143,6 +143,12 @@ const Map<String, String> kUr = {
   "privacy": "رازداری",
   "duration": "دورانیہ",
   "words": "{n} الفاظ",
+  "tafsirBtn": "تفسیر",
+  "tafsirTitle": "المختصر فی التفسیر",
+  "copy": "کاپی",
+  "quranDetect": "قرآنی آیات کی پہچان",
+  "quranDetectSub": "جب خطیب کوئی آیت پڑھے تو اس کا متن، نمبر اور تفسیر ظاہر ہو — انٹرنیٹ کے بغیر",
+  "tafsirSource": "المختصر فی التفسیر — مرکز تفسیر برائے قرآنی مطالعات",
 };
 
 const Map<String, String> kFa = {
@@ -288,6 +294,12 @@ const Map<String, String> kFa = {
   "privacy": "حریم خصوصی",
   "duration": "مدت",
   "words": "{n} واژه",
+  "tafsirBtn": "تفسیر",
+  "tafsirTitle": "المختصر فی التفسیر",
+  "copy": "کپی",
+  "quranDetect": "شناسایی آیات قرآن",
+  "quranDetectSub": "وقتی سخنران آیه‌ای بخواند، متن، شماره و تفسیرش نمایش داده می‌شود — بدون اینترنت",
+  "tafsirSource": "المختصر فی التفسیر — مرکز تفسیر برای مطالعات قرآنی",
 };
 
 const Map<String, String> kHi = {
@@ -433,6 +445,12 @@ const Map<String, String> kHi = {
   "privacy": "गोपनीयता",
   "duration": "अवधि",
   "words": "{n} शब्द",
+  "tafsirBtn": "तफ़सीर",
+  "tafsirTitle": "अल-मुख़्तसर फ़ित-तफ़सीर",
+  "copy": "कॉपी",
+  "quranDetect": "क़ुरआन की आयतें पहचानें",
+  "quranDetectSub": "जब वक्ता कोई आयत पढ़े तो उसका पाठ, नंबर और तफ़सीर दिखे — बिना इंटरनेट",
+  "tafsirSource": "अल-मुख़्तसर फ़ित-तफ़सीर — तफ़सीर सेंटर फ़ॉर क़ुरआनिक स्टडीज़",
 };
 
 const Map<String, String> kBn = {
@@ -578,6 +596,12 @@ const Map<String, String> kBn = {
   "privacy": "গোপনীয়তা",
   "duration": "সময়কাল",
   "words": "{n}টি শব্দ",
+  "tafsirBtn": "তাফসীর",
+  "tafsirTitle": "আল-মুখতাসার ফিত-তাফসীর",
+  "copy": "কপি",
+  "quranDetect": "কুরআনের আয়াত চিনুন",
+  "quranDetectSub": "বক্তা কোনো আয়াত পড়লে তার পাঠ, নম্বর ও তাফসীর দেখা যাবে — ইন্টারনেট ছাড়াই",
+  "tafsirSource": "আল-মুখতাসার ফিত-তাফসীর — তাফসীর সেন্টার ফর কুরআনিক স্টাডিজ",
 };
 
 const Map<String, String> kRu = {
@@ -723,6 +747,12 @@ const Map<String, String> kRu = {
   "privacy": "Конфиденциальность",
   "duration": "Длительность",
   "words": "слов: {n}",
+  "tafsirBtn": "Тафсир",
+  "tafsirTitle": "Аль-Мухтасар фи-т-тафсир",
+  "copy": "Копировать",
+  "quranDetect": "Распознавать аяты Корана",
+  "quranDetectSub": "Когда оратор читает аят, появляются его текст, номер и тафсир — без интернета",
+  "tafsirSource": "Аль-Мухтасар фи-т-тафсир — Центр тафсира коранических исследований",
 };
 
 const Map<String, String> kZh = {
@@ -868,6 +898,12 @@ const Map<String, String> kZh = {
   "privacy": "隐私政策",
   "duration": "时长",
   "words": "{n} 个词",
+  "tafsirBtn": "经注",
+  "tafsirTitle": "《古兰经简明注释》",
+  "copy": "复制",
+  "quranDetect": "识别古兰经经文",
+  "quranDetectSub": "讲者诵读经文时，显示经文、编号和注释——无需联网",
+  "tafsirSource": "《古兰经简明注释》— 古兰经研究注释中心",
 };
 
 const Map<String, String> kJa = {
@@ -1013,4 +1049,10 @@ const Map<String, String> kJa = {
   "privacy": "プライバシー",
   "duration": "時間",
   "words": "{n}語",
+  "tafsirBtn": "タフスィール",
+  "tafsirTitle": "アル・ムフタサル・フィ・タフスィール",
+  "copy": "コピー",
+  "quranDetect": "クルアーンの節を認識",
+  "quranDetectSub": "話者が節を読むと、本文・番号・解説が表示されます（オフライン）",
+  "tafsirSource": "アル・ムフタサル・フィ・タフスィール — タフスィール・クルアーン研究センター",
 };
