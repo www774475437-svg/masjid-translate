@@ -1,26 +1,42 @@
 import 'package:google_mlkit_translation/google_mlkit_translation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// لغة المحاضر. نبدأ بالإنجليزية، وتُضاف لغات أخرى هنا بسطر واحد لكل لغة.
+/// لغة يمكن أن تكون لغة المحاضر أو لغة الترجمة.
 class SourceLang {
   final String code; // رمز داخلي
   final String nameAr;
+  final String native; // اسمها بأهلها
   final String sttLocale; // لمحرّك الجهاز
-  final String deepgramCode; // لمحرّك Deepgram
+  final String? deepgramCode; // لمحرّك Deepgram (null إن لم يدعمها)
   final TranslateLanguage mlkit; // للترجمة على الجهاز
   final String englishName; // لطلب الترجمة من Gemini
+  final bool rtl;
 
-  const SourceLang(this.code, this.nameAr, this.sttLocale, this.deepgramCode,
-      this.mlkit, this.englishName);
+  const SourceLang(this.code, this.nameAr, this.native, this.sttLocale, this.deepgramCode, this.mlkit,
+      this.englishName,
+      {this.rtl = false});
 }
 
 const sourceLangs = <SourceLang>[
-  SourceLang('en', 'الإنجليزية', 'en_US', 'en', TranslateLanguage.english,
-      'English'),
-  // لاحقًا مثلًا:
-  // SourceLang('fr', 'الفرنسية', 'fr_FR', 'fr', TranslateLanguage.french, 'French'),
-  // SourceLang('ur', 'الأردية', 'ur_PK', 'ur', TranslateLanguage.urdu, 'Urdu'),
+  SourceLang('en', 'الإنجليزية', 'English', 'en_US', 'en', TranslateLanguage.english, 'English'),
+  SourceLang('ar', 'العربية', 'العربية', 'ar_SA', 'ar', TranslateLanguage.arabic, 'Arabic', rtl: true),
+  SourceLang('fr', 'الفرنسية', 'Français', 'fr_FR', 'fr', TranslateLanguage.french, 'French'),
+  SourceLang('es', 'الإسبانية', 'Español', 'es_ES', 'es', TranslateLanguage.spanish, 'Spanish'),
+  SourceLang('de', 'الألمانية', 'Deutsch', 'de_DE', 'de', TranslateLanguage.german, 'German'),
+  SourceLang('tr', 'التركية', 'Türkçe', 'tr_TR', 'tr', TranslateLanguage.turkish, 'Turkish'),
+  SourceLang('ur', 'الأردية', 'اردو', 'ur_PK', null, TranslateLanguage.urdu, 'Urdu', rtl: true),
+  SourceLang('fa', 'الفارسية', 'فارسی', 'fa_IR', null, TranslateLanguage.persian, 'Persian', rtl: true),
+  SourceLang('id', 'الإندونيسية', 'Indonesia', 'id_ID', 'id', TranslateLanguage.indonesian, 'Indonesian'),
+  SourceLang('ms', 'الملايوية', 'Melayu', 'ms_MY', 'ms', TranslateLanguage.malay, 'Malay'),
+  SourceLang('hi', 'الهندية', 'हिन्दी', 'hi_IN', 'hi', TranslateLanguage.hindi, 'Hindi'),
+  SourceLang('bn', 'البنغالية', 'বাংলা', 'bn_BD', null, TranslateLanguage.bengali, 'Bengali'),
+  SourceLang('ru', 'الروسية', 'Русский', 'ru_RU', 'ru', TranslateLanguage.russian, 'Russian'),
+  SourceLang('zh', 'الصينية', '中文', 'zh_CN', 'zh', TranslateLanguage.chinese, 'Chinese'),
+  SourceLang('it', 'الإيطالية', 'Italiano', 'it_IT', 'it', TranslateLanguage.italian, 'Italian'),
+  SourceLang('sw', 'السواحيلية', 'Kiswahili', 'sw_KE', null, TranslateLanguage.swahili, 'Swahili'),
 ];
+
+SourceLang langOf(String code) => sourceLangs.firstWhere((l) => l.code == code, orElse: () => sourceLangs.first);
 
 class AppSettings {
   /// 'device' = محرّك الهاتف المجاني (بلا تسجيل صوت)
@@ -29,7 +45,11 @@ class AppSettings {
   String deepgramKey;
   String geminiKey;
   String sourceLang;
+  String targetLang;
   double fontSize;
+
+  /// تسجيل صوت المحاضرة وحفظه على الهاتف.
+  bool recordAudio;
 
   /// المظهر: system (حسب الجهاز) / light / dark
   String theme;
@@ -45,17 +65,24 @@ class AppSettings {
     this.deepgramKey = '',
     this.geminiKey = '',
     this.sourceLang = 'en',
+    this.targetLang = 'ar',
+    this.recordAudio = true,
     this.fontSize = 24,
     this.theme = 'system',
     this.showSrcLive = false,
     this.keepScreenOn = true,
   });
 
-  SourceLang get lang =>
-      sourceLangs.firstWhere((l) => l.code == sourceLang,
-          orElse: () => sourceLangs.first);
+  SourceLang get lang => langOf(sourceLang);
+  SourceLang get target => langOf(targetLang);
 
-  bool get usesDeepgram => engine == 'deepgram' && deepgramKey.isNotEmpty;
+  bool get usesDeepgram => engine == 'deepgram' && deepgramKey.isNotEmpty && lang.deepgramCode != null;
+
+  void swap() {
+    final t = sourceLang;
+    sourceLang = targetLang;
+    targetLang = t;
+  }
 
   static Future<AppSettings> load() async {
     final p = await SharedPreferences.getInstance();
@@ -64,6 +91,8 @@ class AppSettings {
       deepgramKey: p.getString('deepgramKey') ?? '',
       geminiKey: p.getString('geminiKey') ?? '',
       sourceLang: p.getString('sourceLang') ?? 'en',
+      targetLang: p.getString('targetLang') ?? 'ar',
+      recordAudio: p.getBool('recordAudio') ?? true,
       fontSize: p.getDouble('fontSize') ?? 24,
       theme: p.getString('theme') ?? 'system',
       showSrcLive: p.getBool('showSrcLive') ?? false,
@@ -77,6 +106,8 @@ class AppSettings {
     await p.setString('deepgramKey', deepgramKey.trim());
     await p.setString('geminiKey', geminiKey.trim());
     await p.setString('sourceLang', sourceLang);
+    await p.setString('targetLang', targetLang);
+    await p.setBool('recordAudio', recordAudio);
     await p.setDouble('fontSize', fontSize);
     await p.setString('theme', theme);
     await p.setBool('showSrcLive', showSrcLive);

@@ -26,6 +26,7 @@ class Session {
   final DateTime created;
   int durationMs;
   final String sourceLang; // رمز لغة المحاضر، مثل en
+  final String targetLang; // لغة الترجمة، مثل ar
   bool hasAudio;
   final List<Segment> segments;
 
@@ -34,6 +35,7 @@ class Session {
     required this.title,
     required this.created,
     required this.sourceLang,
+    this.targetLang = 'ar',
     this.durationMs = 0,
     this.hasAudio = false,
     List<Segment>? segments,
@@ -45,6 +47,7 @@ class Session {
         'created': created.toIso8601String(),
         'durationMs': durationMs,
         'sourceLang': sourceLang,
+        'targetLang': targetLang,
         'hasAudio': hasAudio,
         'segments': segments.map((s) => s.toJson()).toList(),
       };
@@ -55,6 +58,7 @@ class Session {
         created: DateTime.tryParse(j['created'] ?? '') ?? DateTime.now(),
         durationMs: (j['durationMs'] ?? 0) as int,
         sourceLang: (j['sourceLang'] ?? 'en') as String,
+        targetLang: (j['targetLang'] ?? 'ar') as String,
         hasAudio: (j['hasAudio'] ?? false) as bool,
         segments: ((j['segments'] ?? []) as List)
             .map((e) => Segment.fromJson(Map<String, dynamic>.from(e)))
@@ -78,8 +82,18 @@ class Store {
     return d;
   }
 
-  static Future<String> audioPath(String id) async =>
-      '${(await dirOf(id)).path}/audio.wav';
+  static Future<String> audioPath(String id, {String ext = 'wav'}) async =>
+      '${(await dirOf(id)).path}/audio.$ext';
+
+  /// ملف صوت المحاضرة إن وُجد (wav من Deepgram أو m4a من محرّك الهاتف).
+  static Future<File?> audioFile(String id) async {
+    final d = await dirOf(id);
+    for (final ext in ['m4a', 'wav']) {
+      final f = File('${d.path}/audio.$ext');
+      if (await f.exists() && await f.length() > 4096) return f;
+    }
+    return null;
+  }
 
   static Future<void> save(Session s) async {
     final d = await dirOf(s.id);

@@ -70,7 +70,7 @@ def mosque():
     u = W / 100
     ivory = (250, 246, 236, 255)
     shade = (226, 216, 192, 255)
-    hole = (0, 0, 0, 0)
+    hole = (0, 0, 0, 0)  # النوافذ والباب شفافة فيظهر لون الفقاعة من خلالها
     gold = (214, 178, 96, 255)
     img = Image.new('RGBA', (W, W), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -118,21 +118,83 @@ def mosque():
 
     # الأرضية
     d.rounded_rectangle([12 * u, 80 * u, 88 * u, 82.2 * u], radius=1.1 * u, fill=ivory)
-    return img.resize((N, N), Image.LANCZOS)
+    return img
+
+
+def mosque_layer():
+    return mosque()
+
+
+def _rounded(size, box, r, fill):
+    img = Image.new('L', size, 0)
+    ImageDraw.Draw(img).rounded_rectangle(box, radius=r, fill=255)
+    layer = Image.new('RGBA', size, fill)
+    layer.putalpha(img)
+    return layer
+
+
+def _shadow(layer, blur, offset, strength):
+    a = layer.split()[3].point(lambda v: int(v * strength))
+    sh = Image.new('RGBA', layer.size, (40, 32, 18, 0))
+    sh.putalpha(a)
+    sh = sh.filter(ImageFilter.GaussianBlur(blur))
+    out = Image.new('RGBA', layer.size, (0, 0, 0, 0))
+    out.alpha_composite(sh, offset)
+    return out
 
 
 def build(path):
-    bg = background()
-    m = mosque()
-    # ظل ناعم تحت المسجد
-    alpha = m.split()[3]
-    shadow = Image.new('RGBA', (N, N), (60, 48, 28, 0))
-    shadow.putalpha(alpha.point(lambda a: int(a * 0.45)))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(14))
-    canvas = bg.convert('RGBA')
-    canvas.alpha_composite(shadow, (0, 12))
-    canvas.alpha_composite(m)
-    canvas.convert('RGB').save(path)
+    """بطاقتان متراكبتان: خلفية بيضاء، بطاقة رمادية فيها حرفا الترجمة (A وع)،
+    وأمامها فقاعة كلام ذهبية مائلة إلى الرمادي فيها المسجد."""
+    from PIL import ImageFont
+    big = (W, W)
+    u = W / 100
+    # الخلفية: أبيض دافئ إلى رمادي فاتح جدًا
+    g = Image.new('RGB', (1, 256))
+    for y in range(256):
+        g.putpixel((0, y), lerp((252, 251, 248), (232, 229, 222), y / 255))
+    canvas = g.resize(big, Image.BICUBIC).convert('RGBA')
+
+    # البطاقة الخلفية (الترجمة)
+    back = _rounded(big, [43 * u, 17 * u, 88 * u, 70 * u], 9 * u, (226, 222, 213, 255))
+    canvas.alpha_composite(_shadow(back, 2.5 * u, (0, int(1.2 * u)), 0.30))
+    canvas.alpha_composite(back)
+    d = ImageDraw.Draw(canvas)
+    ink = (110, 101, 84, 255)
+    f_ar = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', int(17 * u))
+    f_en = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', int(15 * u))
+    d.text((76 * u, 33 * u), 'A', font=f_en, fill=ink, anchor='mm')
+    d.text((74 * u, 53 * u), '\u0639', font=f_ar, fill=ink, anchor='mm')
+
+    # فقاعة الكلام الأمامية بلون ذهبي مائل إلى الرمادي
+    bub = Image.new('RGBA', big, (0, 0, 0, 0))
+    mask = Image.new('L', big, 0)
+    md = ImageDraw.Draw(mask)
+    md.rounded_rectangle([12 * u, 29 * u, 63 * u, 80 * u], radius=10 * u, fill=255)
+    md.polygon([(19 * u, 74 * u), (33 * u, 77 * u), (17 * u, 89 * u)], fill=255)  # ذيل الفقاعة
+    grad = Image.new('RGB', (1, 256))
+    for y in range(256):
+        grad.putpixel((0, y), lerp((196, 180, 140), (134, 121, 92), y / 255))
+    grad = grad.resize(big, Image.BICUBIC)
+    bub.paste(grad, (0, 0), mask)
+    canvas.alpha_composite(_shadow(bub, 3 * u, (0, int(1.6 * u)), 0.45))
+    canvas.alpha_composite(bub)
+    # لمعة خفيفة في أعلى الفقاعة
+    hl = Image.new('L', big, 0)
+    ImageDraw.Draw(hl).ellipse([4 * u, 14 * u, 70 * u, 50 * u], fill=46)
+    hl = hl.filter(ImageFilter.GaussianBlur(6 * u))
+    hl = Image.composite(hl, Image.new('L', big, 0), mask)
+    canvas.alpha_composite(Image.merge('RGBA', (Image.new('L', big, 255),) * 3 + (hl,)))
+
+    # المسجد داخل الفقاعة
+    m = mosque_layer()
+    m = m.crop((int(10 * u), int(12 * u), int(90 * u), int(84 * u)))
+    tw = int(41 * u)
+    th = int(m.height * tw / m.width)
+    m = m.resize((tw, th), Image.LANCZOS)
+    canvas.alpha_composite(m, (int(37.5 * u - tw / 2), int(55.5 * u - th / 2)))
+
+    canvas.convert('RGB').resize((N, N), Image.LANCZOS).save(path)
 
 
 if __name__ == '__main__':

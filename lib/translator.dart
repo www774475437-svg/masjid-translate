@@ -14,30 +14,33 @@ class Translator {
 
   Translator(this.settings);
 
-  static Future<bool> isModelReady(SourceLang l) async {
+  /// ملفات الترجمة على الجهاز: لغة المحاضر ولغة الترجمة (الإنجليزية مضمّنة دائمًا).
+  static Future<bool> isModelReady(SourceLang src, SourceLang dst) async {
     final m = OnDeviceTranslatorModelManager();
-    return await m.isModelDownloaded(TranslateLanguage.arabic.bcpCode) &&
-        (l.mlkit == TranslateLanguage.english ||
-            await m.isModelDownloaded(l.mlkit.bcpCode));
+    for (final l in [src, dst]) {
+      if (l.mlkit == TranslateLanguage.english) continue;
+      if (!await m.isModelDownloaded(l.mlkit.bcpCode)) return false;
+    }
+    return true;
   }
 
-  static Future<void> downloadModels(SourceLang l) async {
+  static Future<void> downloadModels(SourceLang src, SourceLang dst) async {
     final m = OnDeviceTranslatorModelManager();
-    await m.downloadModel(TranslateLanguage.arabic.bcpCode,
-        isWifiRequired: false);
-    if (l.mlkit != TranslateLanguage.english) {
+    for (final l in [src, dst]) {
+      if (l.mlkit == TranslateLanguage.english) continue;
       await m.downloadModel(l.mlkit.bcpCode, isWifiRequired: false);
     }
   }
 
+  OnDeviceTranslator get _device => _ml ??= OnDeviceTranslator(
+        sourceLanguage: settings.lang.mlkit,
+        targetLanguage: settings.target.mlkit,
+      );
+
   /// ترجمة سريعة للجملة وهي تُقال (على الجهاز، بلا انتظار الإنترنت).
   Future<String> translateQuick(String text) async {
     if (text.trim().isEmpty) return '';
-    _ml ??= OnDeviceTranslator(
-      sourceLanguage: settings.lang.mlkit,
-      targetLanguage: TranslateLanguage.arabic,
-    );
-    return _ml!.translateText(text);
+    return _device.translateText(text);
   }
 
   Future<String> translate(String text, List<String> previous) async {
@@ -49,26 +52,24 @@ class Translator {
         // عند أي خلل نرجع إلى ترجمة الجهاز
       }
     }
-    _ml ??= OnDeviceTranslator(
-      sourceLanguage: settings.lang.mlkit,
-      targetLanguage: TranslateLanguage.arabic,
-    );
-    return _ml!.translateText(text);
+    return _device.translateText(text);
   }
 
   Future<String> _gemini(String text, List<String> previous) async {
     final ctx = previous.isEmpty
         ? ''
         : 'Previous sentences (context only, do NOT translate them):\n${previous.join('\n')}\n\n';
+    final to = settings.target;
+    final arabic = to.code == 'ar';
     final prompt =
         'You are a professional interpreter translating a live Islamic lecture/khutbah '
-        'in a mosque from ${settings.lang.englishName} into clear Modern Standard Arabic. '
+        'in a mosque from ${settings.lang.englishName} into clear, natural ${arabic ? 'Modern Standard Arabic' : to.englishName}. '
         'The text comes from speech recognition and may contain small recognition errors; '
-        'fix obvious ones from context. Use the correct Arabic Islamic terms '
-        '(e.g. "the Prophet" -> النبي ﷺ, "Allah" -> الله, "Quran" -> القرآن, '
-        '"Companions" -> الصحابة رضي الله عنهم). If a Quran verse or a well-known hadith is '
-        'quoted, write its original Arabic wording if you are certain of it. '
-        'Return ONLY the Arabic translation of the sentence, nothing else.\n\n'
+        'fix obvious ones from context. Use the correct Islamic terms'
+        '${arabic ? ' (e.g. "the Prophet" -> النبي ﷺ, "Allah" -> الله, "Quran" -> القرآن, "Companions" -> الصحابة رضي الله عنهم)' : ''}. '
+        'If a Quran verse or a well-known hadith is quoted, '
+        '${arabic ? 'write its original Arabic wording if you are certain of it' : 'translate its meaning faithfully'}. '
+        'Return ONLY the ${to.englishName} translation of the sentence, nothing else.\n\n'
         '${ctx}Sentence:\n$text';
     final uri = Uri.parse(
         'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${settings.geminiKey}');

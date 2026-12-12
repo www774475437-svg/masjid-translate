@@ -31,13 +31,32 @@ class DeviceRecognizer extends Recognizer {
   bool _active = false;
   bool _restarting = false;
 
+  AudioRecorder? _recorder;
+  bool _recording = false;
+
   DeviceRecognizer(this.lang);
 
+  /// محرّك الهاتف يسجّل الصوت أيضًا إن سمح الجهاز بفتح الميكروفون للاثنين معًا.
   @override
-  bool get records => false;
+  bool get records => _recording;
 
   @override
   Future<void> start({String? audioPath}) async {
+    if (audioPath != null) {
+      try {
+        final r = AudioRecorder();
+        if (await r.hasPermission()) {
+          await r.start(
+            const RecordConfig(encoder: AudioEncoder.aacLc, sampleRate: 22050, numChannels: 1, bitRate: 48000),
+            path: audioPath,
+          );
+          _recorder = r;
+          _recording = true;
+        }
+      } catch (_) {
+        _recording = false;
+      }
+    }
     final ok = await _stt.initialize(
       onStatus: (s) {
         if ((s == 'done' || s == 'notListening') && _active) _restart();
@@ -95,6 +114,10 @@ class DeviceRecognizer extends Recognizer {
   Future<void> stop() async {
     _active = false;
     await _stt.stop();
+    try {
+      await _recorder?.stop();
+    } catch (_) {}
+    _recorder?.dispose();
   }
 }
 
@@ -143,7 +166,7 @@ class DeepgramRecognizer extends Recognizer {
   Future<void> _connect() async {
     final q = {
       'model': lang.code == 'en' ? 'nova-3' : 'nova-2',
-      'language': lang.deepgramCode,
+      'language': lang.deepgramCode ?? 'en',
       'punctuate': 'true',
       'smart_format': 'true',
       'interim_results': 'true',

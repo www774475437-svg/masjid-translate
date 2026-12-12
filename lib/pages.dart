@@ -1,9 +1,11 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'kit.dart';
@@ -12,7 +14,7 @@ import 'models.dart';
 import 'settings.dart';
 import 'translator.dart';
 
-const kAppVersion = '1.1.0';
+const kAppVersion = '1.2.0';
 
 // ═══════════════════════════ الهيكل والشريط السفلي ═══════════════════════════
 
@@ -150,21 +152,8 @@ class _StartTabState extends State<StartTab> {
                   child: Image.asset('assets/icon.png', width: 112, height: 112, filterQuality: FilterQuality.medium),
                 ),
                 const SizedBox(height: 18),
-                // اتجاه الترجمة
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                  decoration: BoxDecoration(
-                      color: isDark(context) ? Colors.white10 : const Color(0x0F000000),
-                      borderRadius: BorderRadius.circular(22)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    _LangChip(st.lang.nameAr),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Icon(Icons.arrow_back_rounded, size: 20, color: accentOf(context)),
-                    ),
-                    const _LangChip('العربية'),
-                  ]),
-                ),
+                // اتجاه الترجمة: اضغط على لغة لتغييرها، أو على السهم لتبديلهما
+                LangPair(settings: st, onChanged: () => setState(() {})),
                 const SizedBox(height: 22),
                 SizedBox(
                   width: double.infinity,
@@ -172,7 +161,7 @@ class _StartTabState extends State<StartTab> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'ضع الهاتف قريبًا من مكبّر الصوت، وستظهر الترجمة العربية جملةً جملة.',
+                  'ضع الهاتف قريبًا من مكبّر الصوت، وستظهر الترجمة جملةً جملة.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 13, height: 1.6, color: muted),
                 ),
@@ -183,7 +172,7 @@ class _StartTabState extends State<StartTab> {
             GroupTile(
               icon: Icons.graphic_eq_rounded,
               title: 'التعرف على الكلام',
-              subtitle: st.usesDeepgram ? 'Deepgram — دقة عالية مع تسجيل الصوت' : 'محرّك الهاتف — مجاني، بلا تسجيل صوت',
+              subtitle: st.usesDeepgram ? 'Deepgram — دقة عالية مع تسجيل الصوت' : 'محرّك الهاتف — مجاني',
             ),
             GroupTile(
               icon: Icons.g_translate_rounded,
@@ -216,19 +205,185 @@ class _StartTabState extends State<StartTab> {
   }
 }
 
-class _LangChip extends StatelessWidget {
-  final String text;
-  const _LangChip(this.text);
+/// اللغتان: لغة المحاضر ← لغة الترجمة. الضغط على أي منهما يفتح قائمة اللغات،
+/// والضغط على السهم بينهما يبدّلهما.
+class LangPair extends StatelessWidget {
+  final AppSettings settings;
+  final VoidCallback onChanged;
+  final bool compact;
+  const LangPair({super.key, required this.settings, required this.onChanged, this.compact = false});
+
+  Future<void> _pick(BuildContext context, bool source) async {
+    final cur = source ? settings.sourceLang : settings.targetLang;
+    final other = source ? settings.targetLang : settings.sourceLang;
+    final v = await pickLanguage(context, title: source ? 'لغة المحاضر' : 'لغة الترجمة', current: cur, exclude: other);
+    if (v == null || v == cur) return;
+    if (source) {
+      settings.sourceLang = v;
+    } else {
+      settings.targetLang = v;
+    }
+    await settings.save();
+    onChanged();
+  }
+
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 6, offset: const Offset(0, 2))],
+  Widget build(BuildContext context) {
+    final tone = accentOf(context);
+    Widget chip(SourceLang l, bool source) => Expanded(
+          child: Pulse(
+            child: Material(
+              color: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(18),
+              elevation: 0,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  _pick(context, source);
+                },
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: compact ? 8 : 11),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 6, offset: const Offset(0, 2))],
+                  ),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    if (!compact)
+                      Text(source ? 'المحاضر' : 'الترجمة',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Flexible(
+                        child: Text(l.nameAr,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: compact ? 13.5 : 15)),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: tone),
+                    ]),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+    return Container(
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+          color: isDark(context) ? Colors.white10 : const Color(0x0F000000), borderRadius: BorderRadius.circular(22)),
+      child: Row(children: [
+        chip(settings.lang, true),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: GlassCircle(Icons.swap_horiz_rounded, size: compact ? 34 : 40, color: tone, tip: 'تبديل اللغتين', onTap: () async {
+            settings.swap();
+            await settings.save();
+            onChanged();
+          }),
         ),
-        child: Text(text, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
-      );
+        chip(settings.target, false),
+      ]),
+    );
+  }
+}
+
+/// قائمة اللغات مع بحث.
+Future<String?> pickLanguage(BuildContext context,
+    {required String title, required String current, String? exclude}) {
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => _LangSheet(title: title, current: current, exclude: exclude),
+  );
+}
+
+class _LangSheet extends StatefulWidget {
+  final String title, current;
+  final String? exclude;
+  const _LangSheet({required this.title, required this.current, this.exclude});
+  @override
+  State<_LangSheet> createState() => _LangSheetState();
+}
+
+class _LangSheetState extends State<_LangSheet> {
+  String _q = '';
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final q = _q.trim().toLowerCase();
+    final list = sourceLangs
+        .where((l) => l.code != widget.exclude)
+        .where((l) => q.isEmpty || l.nameAr.contains(_q.trim()) || l.native.toLowerCase().contains(q) || l.englishName.toLowerCase().contains(q))
+        .toList();
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.72),
+            child: Glass(
+              radius: 30,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const SizedBox(height: 10),
+                Container(width: 38, height: 5, decoration: BoxDecoration(color: cs.outlineVariant, borderRadius: BorderRadius.circular(3))),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                  child: Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: TextField(
+                    onChanged: (v) => setState(() => _q = v),
+                    decoration: InputDecoration(
+                      hintText: 'ابحث عن لغة',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      filled: true,
+                      fillColor: cs.surface,
+                      contentPadding: EdgeInsets.zero,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                    ),
+                  ),
+                ),
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.only(bottom: 10),
+                    itemCount: list.length,
+                    itemBuilder: (_, i) {
+                      final l = list[i];
+                      final on = l.code == widget.current;
+                      return ListTile(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          Navigator.pop(context, l.code);
+                        },
+                        leading: Container(
+                          width: 36,
+                          height: 36,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                              color: accentOf(context).withValues(alpha: on ? 0.22 : 0.10),
+                              borderRadius: BorderRadius.circular(10)),
+                          child: Text(l.code.toUpperCase(),
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: accentOf(context))),
+                        ),
+                        title: Text(l.nameAr, style: TextStyle(fontWeight: on ? FontWeight.w900 : FontWeight.w700)),
+                        subtitle: Text(l.native, style: const TextStyle(fontSize: 12.5)),
+                        trailing: on ? Icon(Icons.check_circle_rounded, color: accentOf(context)) : null,
+                      );
+                    },
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // ═══════════════════════════ المحاضرة المباشرة ═══════════════════════════
@@ -276,9 +431,9 @@ class _LivePageState extends State<LivePage> {
   Future<void> _start() async {
     try {
       // الترجمة الفورية تعمل على الجهاز، فنتأكد من ملفها أولًا
-      if (!await Translator.isModelReady(st.lang)) {
-        if (mounted) toast(context, 'جارٍ تنزيل ملف الترجمة العربية (مرة واحدة فقط)…');
-        await Translator.downloadModels(st.lang);
+      if (!await Translator.isModelReady(st.lang, st.target)) {
+        if (mounted) toast(context, 'جارٍ تنزيل ملف الترجمة (مرة واحدة لكل لغة)…');
+        await Translator.downloadModels(st.lang, st.target);
       }
     } catch (_) {
       if (mounted) toast(context, 'تعذّر تنزيل ملف الترجمة، تأكد من الإنترنت.');
@@ -304,7 +459,7 @@ class _LivePageState extends State<LivePage> {
       backgroundColor: Colors.transparent,
       builder: (_) => _ConfirmSheet(
         title: 'إنهاء المحاضرة؟',
-        body: 'سيُحفظ كل ما تُرجم حتى الآن في السجل.',
+        body: 'سيُحفظ كل ما تُرجم حتى الآن في السجل مع التسجيل الصوتي.',
         yes: 'إنهاء وحفظ',
         no: 'متابعة الاستماع',
       ),
@@ -345,7 +500,7 @@ class _LivePageState extends State<LivePage> {
                 ? _ListeningEmpty(preparing: _preparing, paused: _c.paused, error: _c.error)
                 : ListView.builder(
                     controller: _scroll,
-                    padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 78, 16, 170),
+                    padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 96, 16, 170),
                     itemCount: segs.length + (hasPending ? 1 : 0),
                     itemBuilder: (_, i) {
                       if (i == segs.length) {
@@ -354,6 +509,8 @@ class _LivePageState extends State<LivePage> {
                           src: _c.pendingSrc,
                           fontSize: st.fontSize,
                           showSrc: st.showSrcLive,
+                          rtlOut: st.target.rtl,
+                          rtlSrc: st.lang.rtl,
                           current: true,
                         );
                       }
@@ -364,6 +521,8 @@ class _LivePageState extends State<LivePage> {
                         src: s.src,
                         fontSize: st.fontSize,
                         showSrc: st.showSrcLive,
+                        rtlOut: st.target.rtl,
+                        rtlSrc: st.lang.rtl,
                         faded: age > 3 && hasPending,
                       );
                     },
@@ -381,7 +540,12 @@ class _LivePageState extends State<LivePage> {
                 child: Row(children: [
                   GlassCircle(Icons.close_rounded, tip: 'إنهاء', onTap: _confirmLeave),
                   const Spacer(),
-                  _LiveStatus(c: _c, preparing: _preparing),
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    _LiveStatus(c: _c, preparing: _preparing),
+                    const SizedBox(height: 6),
+                    Text('${st.lang.nameAr}  ←  ${st.target.nameAr}',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  ]),
                   const Spacer(),
                   _TextSizeButton(onSmaller: () => _font(-2), onBigger: () => _font(2), value: st.fontSize),
                 ]),
@@ -458,11 +622,14 @@ class _LiveCard extends StatelessWidget {
   final String ar, src;
   final double fontSize;
   final bool showSrc, current, faded;
+  final bool rtlOut, rtlSrc;
   const _LiveCard(
       {required this.ar,
       required this.src,
       required this.fontSize,
       required this.showSrc,
+      this.rtlOut = true,
+      this.rtlSrc = false,
       this.current = false,
       this.faded = false});
   @override
@@ -485,6 +652,17 @@ class _LiveCard extends StatelessWidget {
           ],
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (current)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(color: accentOf(context).withValues(alpha: 0.13), borderRadius: BorderRadius.circular(8)),
+                  child: Text('يقال الآن', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: accentOf(context))),
+                ),
+              ]),
+            ),
           if (waiting)
             _Dots(color: accentOf(context))
           else
@@ -493,8 +671,8 @@ class _LiveCard extends StatelessWidget {
               child: Text(
                 ar,
                 key: ValueKey(ar),
-                textAlign: TextAlign.right,
-                textDirection: TextDirection.rtl,
+                textAlign: rtlOut ? TextAlign.right : TextAlign.left,
+                textDirection: rtlOut ? TextDirection.rtl : TextDirection.ltr,
                 style: TextStyle(
                   fontSize: fontSize,
                   height: 1.65,
@@ -506,8 +684,8 @@ class _LiveCard extends StatelessWidget {
           if (showSrc && src.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(src,
-                textAlign: TextAlign.left,
-                textDirection: TextDirection.ltr,
+                textAlign: rtlSrc ? TextAlign.right : TextAlign.left,
+                textDirection: rtlSrc ? TextDirection.rtl : TextDirection.ltr,
                 style: TextStyle(fontSize: math.max(13, fontSize * 0.58), height: 1.5, color: cs.onSurfaceVariant)),
           ],
         ]),
@@ -694,7 +872,7 @@ class _ListeningEmptyState extends State<_ListeningEmpty> with SingleTickerProvi
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: widget.error != null ? cs.error : cs.onSurface),
           ),
           const SizedBox(height: 6),
-          Text('ستظهر الترجمة العربية هنا فور أن يبدأ الكلام',
+          Text('ستظهر الترجمة هنا فور أن يبدأ الكلام',
               textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant)),
         ]),
       ),
@@ -878,8 +1056,10 @@ class _SessionPageState extends State<SessionPage> {
   int? _playing; // الجملة التي يُشغَّل صوتها
 
   Session get s => widget.session;
-  String get srcName =>
-      sourceLangs.firstWhere((l) => l.code == s.sourceLang, orElse: () => sourceLangs.first).nameAr;
+  SourceLang get srcLang => langOf(s.sourceLang);
+  SourceLang get tgtLang => langOf(s.targetLang);
+  String get srcName => srcLang.nameAr;
+  File? _audio;
 
   @override
   void initState() {
@@ -888,9 +1068,11 @@ class _SessionPageState extends State<SessionPage> {
   }
 
   Future<void> _initAudio() async {
-    if (!s.hasAudio) return;
+    final f = await Store.audioFile(s.id);
+    if (f == null) return;
+    _audio = f;
     try {
-      await _player.setFilePath(await Store.audioPath(s.id));
+      await _player.setFilePath(f.path);
       _player.positionStream.listen((p) {
         final ms = p.inMilliseconds;
         int? cur;
@@ -986,6 +1168,117 @@ class _SessionPageState extends State<SessionPage> {
     _player.play();
   }
 
+  String get _safeName => s.title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
+
+  Future<void> _shareFile() async {
+    final dir = await getTemporaryDirectory();
+    final f = File('${dir.path}/$_safeName.txt');
+    await f.writeAsString(_text(0));
+    await Share.shareXFiles([XFile(f.path, mimeType: 'text/plain')], subject: s.title);
+  }
+
+  Future<void> _shareAudio() async {
+    final a = _audio;
+    if (a == null) return;
+    final ext = a.path.split('.').last;
+    final dir = await getTemporaryDirectory();
+    final copy = await a.copy('${dir.path}/$_safeName.$ext');
+    await Share.shareXFiles([XFile(copy.path, mimeType: ext == 'wav' ? 'audio/wav' : 'audio/mp4')], subject: s.title);
+  }
+
+  Future<void> _sentenceMenu(int i) async {
+    HapticFeedback.mediumImpact();
+    final e = s.segments[i];
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: Glass(
+            radius: 30,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                for (final (key, icon, label) in [
+                  ('copy', Icons.copy_rounded, 'نسخ الجملة'),
+                  ('share', Icons.ios_share_rounded, 'مشاركة الجملة'),
+                  ('edit', Icons.edit_rounded, 'تعديل الترجمة'),
+                  ('del', Icons.delete_outline_rounded, 'حذف الجملة'),
+                ])
+                  ListTile(
+                    leading: IconSquare(icon, color: key == 'del' ? const Color(0xFFB3261E) : null),
+                    title: Text(label,
+                        style: TextStyle(fontWeight: FontWeight.w700, color: key == 'del' ? const Color(0xFFB3261E) : null)),
+                    onTap: () => Navigator.pop(ctx, key),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+    final both = '${e.ar}\n${e.src}';
+    switch (v) {
+      case 'copy':
+        Clipboard.setData(ClipboardData(text: _view == 2 ? e.src : (_view == 1 ? e.ar : both)));
+        if (mounted) toast(context, 'نُسخت الجملة');
+      case 'share':
+        await Share.share(both);
+      case 'edit':
+        final t = await _editText('تعديل الترجمة', e.ar, tgtLang.rtl);
+        if (t != null && t.isNotEmpty) {
+          setState(() => e.ar = t);
+          await Store.save(s);
+        }
+      case 'del':
+        setState(() => s.segments.removeAt(i));
+        await Store.save(s);
+        if (mounted) toast(context, 'حُذفت الجملة');
+    }
+  }
+
+  Future<String?> _editText(String title, String initial, bool rtl) {
+    final c = TextEditingController(text: initial);
+    return showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Glass(
+              radius: 30,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: c,
+                    autofocus: true,
+                    maxLines: 6,
+                    minLines: 2,
+                    textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: Theme.of(ctx).colorScheme.surface,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(width: double.infinity, child: SoftButton(label: 'حفظ', onTap: () => Navigator.pop(ctx, c.text.trim()))),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _menu() async {
     final v = await showModalBottomSheet<String>(
       context: context,
@@ -999,10 +1292,12 @@ class _SessionPageState extends State<SessionPage> {
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 for (final (key, icon, label) in [
-                  ('share', Icons.ios_share_rounded, 'مشاركة النص كاملًا'),
-                  ('copy0', Icons.copy_rounded, 'نسخ العربي والأصل معًا'),
-                  ('copy1', Icons.copy_rounded, 'نسخ الترجمة العربية'),
-                  ('copy2', Icons.copy_rounded, 'نسخ النص الأصلي'),
+                  ('share', Icons.ios_share_rounded, 'مشاركة النص'),
+                  ('file', Icons.description_rounded, 'مشاركة المحاضرة كملف نصي'),
+                  if (_audio != null) ('audio', Icons.audio_file_rounded, 'مشاركة التسجيل الصوتي أو حفظه'),
+                  ('copy0', Icons.copy_rounded, 'نسخ الترجمة والأصل معًا'),
+                  ('copy1', Icons.copy_rounded, 'نسخ الترجمة (${tgtLang.nameAr})'),
+                  ('copy2', Icons.copy_rounded, 'نسخ الأصل (${srcLang.nameAr})'),
                   ('rename', Icons.edit_rounded, 'تغيير الاسم'),
                   ('delete', Icons.delete_outline_rounded, 'حذف المحاضرة'),
                 ])
@@ -1022,6 +1317,10 @@ class _SessionPageState extends State<SessionPage> {
     switch (v) {
       case 'share':
         await Share.share(_text(_view), subject: s.title);
+      case 'file':
+        await _shareFile();
+      case 'audio':
+        await _shareAudio();
       case 'copy0':
         _copy(0);
       case 'copy1':
@@ -1050,7 +1349,7 @@ class _SessionPageState extends State<SessionPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: LensTabs(
-            items: ['معًا', 'العربية', 'الأصل ($srcName)'],
+            items: ['معًا', 'الترجمة (${tgtLang.nameAr})', 'الأصل ($srcName)'],
             selected: _view,
             onChanged: (i) => setState(() => _view = i),
           ),
@@ -1075,11 +1374,7 @@ class _SessionPageState extends State<SessionPage> {
                     final on = _playing == i;
                     return GestureDetector(
                       onTap: _audioReady ? () => _seek(i) : null,
-                      onLongPress: () {
-                        HapticFeedback.mediumImpact();
-                        Clipboard.setData(ClipboardData(text: _view == 2 ? e.src : (_view == 1 ? e.ar : '${e.ar}\n${e.src}')));
-                        toast(context, 'نُسخت الجملة');
-                      },
+                      onLongPress: () => _sentenceMenu(i),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 250),
                         margin: const EdgeInsets.only(bottom: 10),
@@ -1107,8 +1402,8 @@ class _SessionPageState extends State<SessionPage> {
                           const SizedBox(height: 8),
                           if (_view != 2)
                             Text(e.ar.isEmpty ? '…' : e.ar,
-                                textAlign: TextAlign.right,
-                                textDirection: TextDirection.rtl,
+                                textAlign: tgtLang.rtl ? TextAlign.right : TextAlign.left,
+                                textDirection: tgtLang.rtl ? TextDirection.rtl : TextDirection.ltr,
                                 style: TextStyle(fontSize: fs * 0.88, height: 1.65, fontWeight: FontWeight.w600)),
                           if (_view == 0) ...[
                             Padding(
@@ -1118,8 +1413,8 @@ class _SessionPageState extends State<SessionPage> {
                           ],
                           if (_view != 1)
                             Text(e.src,
-                                textAlign: TextAlign.left,
-                                textDirection: TextDirection.ltr,
+                                textAlign: srcLang.rtl ? TextAlign.right : TextAlign.left,
+                                textDirection: srcLang.rtl ? TextDirection.rtl : TextDirection.ltr,
                                 style: TextStyle(
                                     fontSize: _view == 2 ? fs * 0.8 : math.max(14, fs * 0.62),
                                     height: 1.55,
@@ -1238,46 +1533,6 @@ class _SettingsTabState extends State<SettingsTab> {
     await _save();
   }
 
-  Future<void> _chooseLang() async {
-    final v = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: Glass(
-            radius: 30,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 6),
-                  child: Text('لغة المحاضر', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-                ),
-                for (final l in sourceLangs)
-                  ListTile(
-                    leading: const IconSquare(Icons.record_voice_over_rounded),
-                    title: Text(l.nameAr, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    trailing: l.code == st.sourceLang ? Icon(Icons.check_rounded, color: accentOf(ctx)) : null,
-                    onTap: () => Navigator.pop(ctx, l.code),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
-                  child: Text('لغات أخرى تُضاف قريبًا بإذن الله.',
-                      style: TextStyle(fontSize: 12.5, color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-    if (v != null) {
-      st.sourceLang = v;
-      await _save();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -1285,15 +1540,45 @@ class _SettingsTabState extends State<SettingsTab> {
       bottom: false,
       child: ListView(padding: const EdgeInsets.only(bottom: 130), children: [
         const BigTitle('الإعدادات'),
-        GroupCard(title: 'اللغة', children: [
-          GroupTile(
-            icon: Icons.record_voice_over_rounded,
-            title: 'لغة المحاضر',
-            subtitle: st.lang.nameAr,
-            onTap: _chooseLang,
-          ),
-          const GroupTile(icon: Icons.translate_rounded, title: 'لغة الترجمة', subtitle: 'العربية'),
-        ]),
+        GroupCard(
+          title: 'اللغة',
+          footer: 'اضغط على أي لغة لتغييرها، وعلى السهمين بينهما لتبديلهما. الأصل: من الإنجليزية إلى العربية.',
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: LangPair(settings: st, onChanged: () {
+                widget.onChanged();
+                setState(() {});
+              }),
+            ),
+            GroupTile(
+              icon: Icons.restart_alt_rounded,
+              title: 'إرجاع إلى الإنجليزية ← العربية',
+              onTap: () {
+                st.sourceLang = 'en';
+                st.targetLang = 'ar';
+                _save();
+              },
+            ),
+          ],
+        ),
+        GroupCard(
+          title: 'التسجيل',
+          footer: 'يُحفظ صوت المحاضرة مع النص على هاتفك، وتستطيع مشاركته أو حفظه في الملفات من صفحة المحاضرة. مع محرّك الهاتف قد لا تسمح بعض الأجهزة بالتسجيل والترجمة معًا؛ أما Deepgram فيسجّل دائمًا.',
+          children: [
+            GroupTile(
+              icon: Icons.mic_rounded,
+              title: 'تسجيل صوت المحاضرة',
+              trailing: Switch(
+                value: st.recordAudio,
+                onChanged: (v) {
+                  st.recordAudio = v;
+                  _save();
+                },
+              ),
+            ),
+          ],
+        ),
         GroupCard(
           title: 'المحرّكات',
           footer: 'محرّك الهاتف مجاني. ولأعلى دقة مع تسجيل الصوت اختر Deepgram، ولترجمة تفهم المصطلحات الشرعية أضف مفتاح Gemini.',
@@ -1301,7 +1586,7 @@ class _SettingsTabState extends State<SettingsTab> {
             GroupTile(
               icon: Icons.graphic_eq_rounded,
               title: 'التعرف على الكلام',
-              subtitle: st.usesDeepgram ? 'Deepgram' : 'محرّك الهاتف',
+              subtitle: st.usesDeepgram ? 'Deepgram' : (st.engine == 'deepgram' && st.lang.deepgramCode == null ? 'محرّك الهاتف (Deepgram لا يدعم ${st.lang.nameAr})' : 'محرّك الهاتف'),
               onTap: () => _open(EnginePage(settings: st)),
             ),
             GroupTile(
@@ -1428,6 +1713,7 @@ class EnginePage extends StatefulWidget {
 }
 
 class _EnginePageState extends State<EnginePage> {
+  // ملاحظة: بعض اللغات لا يدعمها Deepgram فيُستعمل معها محرّك الهاتف تلقائيًا
   AppSettings get st => widget.settings;
   late final _key = TextEditingController(text: st.deepgramKey);
 

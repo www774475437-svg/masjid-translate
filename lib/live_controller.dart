@@ -52,6 +52,7 @@ class LiveController extends ChangeNotifier {
       title: 'محاضرة ${fmtDate(now)}',
       created: now,
       sourceLang: settings.lang.code,
+      targetLang: settings.target.code,
     );
     session = s;
     final rec = settings.usesDeepgram
@@ -71,7 +72,10 @@ class LiveController extends ChangeNotifier {
     _tick = Timer.periodic(const Duration(seconds: 1), (_) => notifyListeners());
     if (settings.keepScreenOn) WakelockPlus.enable(); // تبقى الشاشة مضيئة
     notifyListeners();
-    await rec.start(audioPath: rec.records ? await Store.audioPath(s.id) : null);
+    final path = settings.recordAudio
+        ? await Store.audioPath(s.id, ext: rec is DeepgramRecognizer ? 'wav' : 'm4a')
+        : null;
+    await rec.start(audioPath: path);
     await Store.save(s);
   }
 
@@ -91,7 +95,7 @@ class LiveController extends ChangeNotifier {
         : '';
   }
 
-  static final _sentenceEnd = RegExp(r'[.?!؟。]+(?=\s|$)');
+  static final _sentenceEnd = RegExp(r'[.?!؟。۔！？]+(?=\s|$)');
 
   void togglePause() {
     paused = !paused;
@@ -274,7 +278,7 @@ class LiveController extends ChangeNotifier {
     final s = session;
     if (s != null) {
       s.durationMs = elapsedMs;
-      s.hasAudio = _rec?.records ?? false;
+      s.hasAudio = await Store.audioFile(s.id) != null;
       await Store.save(s);
     }
     WakelockPlus.disable();
