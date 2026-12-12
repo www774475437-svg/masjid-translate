@@ -1,9 +1,15 @@
 // محتوى العرض: يُستعمل فقط عند بناء التطبيق بـ --dart-define=DEMO=… لتصوير صفحات المتجر.
 // خمس جمل من خطبة، وثلاثة عناوين، بكل لغات التطبيق.
 
+import 'dart:io' show Platform;
+
 import 'models.dart';
 
-const kDemo = String.fromEnvironment('DEMO');
+/// الصفحة المطلوبة للتصوير: من --dart-define=DEMO=… أو من متغيّر البيئة DEMO
+/// (المحاكي يمرّره بـ SIMCTL_CHILD_DEMO). في التطبيق العادي تكون فارغة.
+final String kDemo = const String.fromEnvironment('DEMO').isNotEmpty
+    ? const String.fromEnvironment('DEMO')
+    : (Platform.environment['DEMO'] ?? '');
 bool get isDemo => kDemo.isNotEmpty;
 
 const Map<String, List<String>> kDemoSentences = {
