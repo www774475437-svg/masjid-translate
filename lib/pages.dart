@@ -758,6 +758,7 @@ class _LiveCard extends StatelessWidget {
                 textAlign: rtlOut ? TextAlign.right : TextAlign.left,
                 textDirection: rtlOut ? TextDirection.rtl : TextDirection.ltr,
                 style: TextStyle(
+                  fontFamily: fontFor(ar),
                   fontSize: fontSize,
                   height: 1.65,
                   fontWeight: FontWeight.w600,
@@ -771,7 +772,7 @@ class _LiveCard extends StatelessWidget {
             Text(src,
                 textAlign: rtlSrc ? TextAlign.right : TextAlign.left,
                 textDirection: rtlSrc ? TextDirection.rtl : TextDirection.ltr,
-                style: TextStyle(fontSize: math.max(13, fontSize * 0.58), height: 1.5, color: cs.onSurfaceVariant)),
+                style: TextStyle(fontFamily: fontFor(src), fontSize: math.max(13, fontSize * 0.58), height: 1.5, color: cs.onSurfaceVariant)),
           ],
         ]),
       ),
@@ -1508,7 +1509,7 @@ class _SessionPageState extends State<SessionPage> {
                             Text(e.ar.isEmpty ? '…' : e.ar,
                                 textAlign: tgtLang.rtl ? TextAlign.right : TextAlign.left,
                                 textDirection: tgtLang.rtl ? TextDirection.rtl : TextDirection.ltr,
-                                style: TextStyle(fontSize: fs * 0.88, height: 1.65, fontWeight: FontWeight.w600)),
+                                style: TextStyle(fontFamily: fontFor(e.ar), fontSize: fs * 0.88, height: 1.65, fontWeight: FontWeight.w600)),
                           if (view == 0) ...[
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1520,6 +1521,7 @@ class _SessionPageState extends State<SessionPage> {
                                 textAlign: srcLang.rtl ? TextAlign.right : TextAlign.left,
                                 textDirection: srcLang.rtl ? TextDirection.rtl : TextDirection.ltr,
                                 style: TextStyle(
+                                    fontFamily: fontFor(e.src),
                                     fontSize: view == 2 ? fs * 0.8 : math.max(14, fs * 0.62),
                                     height: 1.55,
                                     color: view == 2 ? cs.onSurface : cs.onSurfaceVariant)),

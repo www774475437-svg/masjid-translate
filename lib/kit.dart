@@ -4,8 +4,15 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'i18n.dart';
+
 /// أدوات الشكل الموحّدة للتطبيق كله، على نسق «تبيان القرآن» و«منتقيات الشعر»:
 /// خلفية رمادية كإعدادات الآيفون، بطاقات بيضاء، أزرار زجاجية شفافة، ونبضة عند الضغط.
+
+/// خط «تجوّل» لا يحوي حروف الأردية الخاصة (ے ہ ں ٹ ڈ ڑ…)، فخلطه مع خط آخر يقطّع الكلمات.
+/// لذلك أي نص أردي يُعرض كله بخط الهاتف، فتتصل حروفه سليمة.
+final _urdu = RegExp('[\u0679\u0688\u0691\u06BA\u06BE\u06C1\u06C3\u06D2\u06D3\u06D4]');
+String? fontFor(String text) => _urdu.hasMatch(text) ? 'System' : null;
 
 const kBrown = Color(0xFF8A5E24);
 const kBrownLight = Color(0xFFD2B27A);
@@ -38,7 +45,7 @@ ThemeData buildTheme(bool dark) {
   );
   return ThemeData(
     useMaterial3: true,
-    fontFamily: 'Tajawal',
+    fontFamily: I18n.ui == 'ur' ? 'System' : 'Tajawal',
     colorScheme: scheme,
     scaffoldBackgroundColor: bg,
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
