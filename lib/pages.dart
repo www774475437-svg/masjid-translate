@@ -575,10 +575,10 @@ class _LivePageState extends State<LivePage> {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    stops: const [0, 0.72, 1],
+                    stops: const [0, 0.8, 1],
                     colors: [
                       Theme.of(context).scaffoldBackgroundColor,
-                      Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.92),
+                      Theme.of(context).scaffoldBackgroundColor,
                       Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0),
                     ],
                   ),
@@ -746,11 +746,15 @@ class _LiveCard extends StatelessWidget {
           if (waiting)
             _Dots(color: accentOf(context))
           else
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              child: Text(
+            // النص يكبر كلمة بكلمة بلا وميض ولا تداخل: يتمدد الإطار بنعومة فقط
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: double.infinity,
+                child: Text(
                 ar,
-                key: ValueKey(ar),
                 textAlign: rtlOut ? TextAlign.right : TextAlign.left,
                 textDirection: rtlOut ? TextDirection.rtl : TextDirection.ltr,
                 style: TextStyle(
@@ -759,6 +763,7 @@ class _LiveCard extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   color: current ? cs.onSurface.withValues(alpha: 0.78) : cs.onSurface,
                 ),
+              ),
               ),
             ),
           if (showSrc && src.isNotEmpty) ...[
