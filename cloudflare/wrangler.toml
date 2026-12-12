@@ -1,0 +1,5 @@
+# خادم «ترجمة المسجد» على Cloudflare (المفاتيح DEEPGRAM_KEY و GEMINI_KEY تُوضع كـ Secrets)
+name = "masjid-translate-api"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
