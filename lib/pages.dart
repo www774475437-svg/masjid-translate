@@ -8,13 +8,19 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'demo.dart';
+import 'i18n.dart';
 import 'kit.dart';
 import 'live_controller.dart';
 import 'models.dart';
 import 'settings.dart';
 import 'translator.dart';
 
-const kAppVersion = '1.2.0';
+const kAppVersion = '1.3.0';
+
+/// المحاضرات المحفوظة، أو محاضرات العرض عند التصوير.
+Future<List<Session>> loadSessions(AppSettings st) async =>
+    isDemo ? demoSessions(st.sourceLang, st.targetLang, I18n.ui) : await Store.list();
 
 // ═══════════════════════════ الهيكل والشريط السفلي ═══════════════════════════
 
@@ -29,6 +35,31 @@ class RootShell extends StatefulWidget {
 class _RootShellState extends State<RootShell> {
   int _tab = 0;
   final _historyKey = GlobalKey<_HistoryTabState>();
+
+  @override
+  void initState() {
+    super.initState();
+    if (isDemo) {
+      _tab = switch (kDemo) { 'history' => 1, 'settings' => 2, _ => 0 };
+      WidgetsBinding.instance.addPostFrameCallback((_) => _demoRoute());
+    }
+  }
+
+  /// لتصوير المتجر: يفتح الصفحة المطلوبة وحده.
+  Future<void> _demoRoute() async {
+    final st = widget.settings;
+    switch (kDemo) {
+      case 'live':
+      case 'video':
+        Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => LivePage(settings: st)));
+      case 'session':
+        final s = demoSessions(st.sourceLang, st.targetLang, I18n.ui).first;
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionPage(session: s, settings: st)));
+      case 'langs':
+        await Future.delayed(const Duration(milliseconds: 400));
+        if (mounted) pickLanguage(context, title: t('targetLangTitle'), current: st.targetLang, exclude: st.sourceLang);
+    }
+  }
 
   void _go(int i) {
     setState(() => _tab = i);
@@ -64,10 +95,10 @@ class _RootShellState extends State<RootShell> {
       bottomNavigationBar: NavBar(
         selected: _tab,
         onTap: _go,
-        items: const [
-          (Icons.translate_rounded, 'الترجمة'),
-          (Icons.history_rounded, 'السجل'),
-          (Icons.settings_rounded, 'الإعدادات'),
+        items: [
+          (Icons.translate_rounded, t('tabTranslate')),
+          (Icons.history_rounded, t('tabHistory')),
+          (Icons.settings_rounded, t('tabSettings')),
         ],
       ),
     );
@@ -114,7 +145,7 @@ class _StartTabState extends State<StartTab> {
   }
 
   Future<void> _load() async {
-    final l = await Store.list();
+    final l = await loadSessions(widget.settings);
     if (mounted) setState(() => _last = l.isEmpty ? null : l.first);
   }
 
@@ -128,10 +159,10 @@ class _StartTabState extends State<StartTab> {
       child: RefreshIndicator(
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.only(bottom: 130), children: [
-          const BigTitle('ترجمة المسجد'),
+          BigTitle(t('appName')),
           Padding(
             padding: const EdgeInsets.fromLTRB(22, 0, 22, 8),
-            child: Text('ترجمة فورية لدروس المسجد وخطب الجمعة',
+            child: Text(t('tagline'),
                 style: TextStyle(fontSize: 15, color: muted, fontWeight: FontWeight.w600)),
           ),
           // البطاقة الرئيسية
@@ -157,47 +188,47 @@ class _StartTabState extends State<StartTab> {
                 const SizedBox(height: 22),
                 SizedBox(
                   width: double.infinity,
-                  child: SoftButton(label: 'ابدأ الترجمة', icon: Icons.mic_rounded, height: 58, onTap: widget.onStart),
+                  child: SoftButton(label: t('start'), icon: Icons.mic_rounded, height: 58, onTap: widget.onStart),
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'ضع الهاتف قريبًا من مكبّر الصوت، وستظهر الترجمة جملةً جملة.',
+                  t('startHint'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 13, height: 1.6, color: muted),
                 ),
               ]),
             ),
           ),
-          GroupCard(title: 'الإعداد الحالي', children: [
+          GroupCard(title: t('currentSetup'), children: [
             GroupTile(
               icon: Icons.graphic_eq_rounded,
-              title: 'التعرف على الكلام',
-              subtitle: st.usesDeepgram ? 'Deepgram — دقة عالية مع تسجيل الصوت' : 'محرّك الهاتف — مجاني',
+              title: t('speechRecognition'),
+              subtitle: st.usesDeepgram ? t('deepgramHigh') : t('deviceEngineFree'),
             ),
             GroupTile(
               icon: Icons.g_translate_rounded,
-              title: 'الترجمة',
-              subtitle: st.geminiKey.isNotEmpty ? 'Gemini — تفهم المصطلحات الشرعية' : 'ترجمة جوجل على الجهاز',
+              title: t('translation'),
+              subtitle: st.geminiKey.isNotEmpty ? t('geminiSmart') : t('deviceTranslate'),
             ),
           ]),
           if (_last != null)
-            GroupCard(title: 'آخر محاضرة', children: [
+            GroupCard(title: t('lastLecture'), children: [
               GroupTile(
                 icon: _last!.hasAudio ? Icons.graphic_eq_rounded : Icons.subject_rounded,
                 title: _last!.title,
-                subtitle: '${fmtDuration(_last!.durationMs)} • ${_last!.segments.length} جملة',
+                subtitle: '${fmtDuration(_last!.durationMs)} • ${t('sentences', {'n': _last!.segments.length})}',
                 onTap: () async {
                   await Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => SessionPage(session: _last!, settings: widget.settings)));
                   _load();
                 },
               ),
-              GroupTile(icon: Icons.history_rounded, title: 'كل المحاضرات', onTap: widget.onOpenHistory),
+              GroupTile(icon: Icons.history_rounded, title: t('allLectures'), onTap: widget.onOpenHistory),
             ]),
-          GroupCard(title: 'نصائح للدقة', children: const [
-            GroupTile(icon: Icons.volume_up_rounded, title: 'اقترب من مكبّر الصوت', subtitle: 'كلما كان الصوت أوضح كانت الترجمة أدق.'),
-            GroupTile(icon: Icons.wifi_rounded, title: 'أبقِ الإنترنت مفتوحًا', subtitle: 'المحرّكات القوية تعمل عبر الإنترنت.'),
-            GroupTile(icon: Icons.light_mode_rounded, title: 'الشاشة تبقى مضيئة', subtitle: 'يمكنك تغيير ذلك من الإعدادات.'),
+          GroupCard(title: t('tips'), children: [
+            GroupTile(icon: Icons.volume_up_rounded, title: t('tipNear'), subtitle: t('tipNearSub')),
+            GroupTile(icon: Icons.wifi_rounded, title: t('tipNet'), subtitle: t('tipNetSub')),
+            GroupTile(icon: Icons.light_mode_rounded, title: t('tipScreen'), subtitle: t('tipScreenSub')),
           ]),
         ]),
       ),
@@ -216,7 +247,7 @@ class LangPair extends StatelessWidget {
   Future<void> _pick(BuildContext context, bool source) async {
     final cur = source ? settings.sourceLang : settings.targetLang;
     final other = source ? settings.targetLang : settings.sourceLang;
-    final v = await pickLanguage(context, title: source ? 'لغة المحاضر' : 'لغة الترجمة', current: cur, exclude: other);
+    final v = await pickLanguage(context, title: source ? t('sourceLangTitle') : t('targetLangTitle'), current: cur, exclude: other);
     if (v == null || v == cur) return;
     if (source) {
       settings.sourceLang = v;
@@ -250,11 +281,11 @@ class LangPair extends StatelessWidget {
                   ),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     if (!compact)
-                      Text(source ? 'المحاضر' : 'الترجمة',
+                      Text(source ? t('speaker') : t('translation'),
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       Flexible(
-                        child: Text(l.nameAr,
+                        child: Text(langLabel(l),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontWeight: FontWeight.w800, fontSize: compact ? 13.5 : 15)),
@@ -276,7 +307,7 @@ class LangPair extends StatelessWidget {
         chip(settings.lang, true),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: GlassCircle(Icons.swap_horiz_rounded, size: compact ? 34 : 40, color: tone, tip: 'تبديل اللغتين', onTap: () async {
+          child: GlassCircle(Icons.swap_horiz_rounded, size: compact ? 34 : 40, color: tone, tip: t('swapLangs'), onTap: () async {
             settings.swap();
             await settings.save();
             onChanged();
@@ -338,7 +369,7 @@ class _LangSheetState extends State<_LangSheet> {
                   child: TextField(
                     onChanged: (v) => setState(() => _q = v),
                     decoration: InputDecoration(
-                      hintText: 'ابحث عن لغة',
+                      hintText: t('searchLang'),
                       prefixIcon: const Icon(Icons.search_rounded),
                       filled: true,
                       fillColor: cs.surface,
@@ -370,8 +401,8 @@ class _LangSheetState extends State<_LangSheet> {
                           child: Text(l.code.toUpperCase(),
                               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: accentOf(context))),
                         ),
-                        title: Text(l.nameAr, style: TextStyle(fontWeight: on ? FontWeight.w900 : FontWeight.w700)),
-                        subtitle: Text(l.native, style: const TextStyle(fontSize: 12.5)),
+                        title: Text(langLabel(l), style: TextStyle(fontWeight: on ? FontWeight.w900 : FontWeight.w700)),
+                        subtitle: Text(I18n.ui == 'ar' ? l.native : l.nameAr, style: const TextStyle(fontSize: 12.5)),
                         trailing: on ? Icon(Icons.check_circle_rounded, color: accentOf(context)) : null,
                       );
                     },
@@ -431,12 +462,12 @@ class _LivePageState extends State<LivePage> {
   Future<void> _start() async {
     try {
       // الترجمة الفورية تعمل على الجهاز، فنتأكد من ملفها أولًا
-      if (!await Translator.isModelReady(st.lang, st.target)) {
-        if (mounted) toast(context, 'جارٍ تنزيل ملف الترجمة (مرة واحدة لكل لغة)…');
+      if (!isDemo && !await Translator.isModelReady(st.lang, st.target)) {
+        if (mounted) toast(context, t('downloadingModel'));
         await Translator.downloadModels(st.lang, st.target);
       }
     } catch (_) {
-      if (mounted) toast(context, 'تعذّر تنزيل ملف الترجمة، تأكد من الإنترنت.');
+      if (mounted) toast(context, t('downloadFailed'));
     }
     if (!mounted) return;
     setState(() => _preparing = false);
@@ -458,10 +489,10 @@ class _LivePageState extends State<LivePage> {
       context: context,
       backgroundColor: Colors.transparent,
       builder: (_) => _ConfirmSheet(
-        title: 'إنهاء المحاضرة؟',
-        body: 'سيُحفظ كل ما تُرجم حتى الآن في السجل مع التسجيل الصوتي.',
-        yes: 'إنهاء وحفظ',
-        no: 'متابعة الاستماع',
+        title: t('finishQ'),
+        body: t('finishBody'),
+        yes: t('finishSave'),
+        no: t('keepListening'),
       ),
     );
     if (ok == true) await _finish();
@@ -538,12 +569,12 @@ class _LivePageState extends State<LivePage> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
                 child: Row(children: [
-                  GlassCircle(Icons.close_rounded, tip: 'إنهاء', onTap: _confirmLeave),
+                  GlassCircle(Icons.close_rounded, tip: t('finish'), onTap: _confirmLeave),
                   const Spacer(),
                   Column(mainAxisSize: MainAxisSize.min, children: [
                     _LiveStatus(c: _c, preparing: _preparing),
                     const SizedBox(height: 6),
-                    Text('${st.lang.nameAr}  ←  ${st.target.nameAr}',
+                    Text('${langLabel(st.lang)}  ${I18n.rtl ? '←' : '→'}  ${langLabel(st.target)}',
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   ]),
                   const Spacer(),
@@ -568,12 +599,12 @@ class _LivePageState extends State<LivePage> {
                         setState(() => _follow = true);
                         _toEnd();
                       },
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.arrow_downward_rounded, size: 18),
-                          SizedBox(width: 6),
-                          Text('الأحدث', style: TextStyle(fontWeight: FontWeight.w800)),
+                          const Icon(Icons.arrow_downward_rounded, size: 18),
+                          const SizedBox(width: 6),
+                          Text(t('latest'), style: TextStyle(fontWeight: FontWeight.w800)),
                         ]),
                       ),
                     ),
@@ -594,7 +625,7 @@ class _LivePageState extends State<LivePage> {
                   Expanded(
                     child: SoftButton(
                       soft: true,
-                      label: _c.paused ? 'استئناف' : 'إيقاف مؤقت',
+                      label: _c.paused ? t('resume') : t('pause'),
                       icon: _c.paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
                       onTap: _c.running ? _c.togglePause : null,
                     ),
@@ -602,7 +633,7 @@ class _LivePageState extends State<LivePage> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: SoftButton(
-                      label: 'إنهاء وحفظ',
+                      label: t('finishSave'),
                       icon: Icons.stop_rounded,
                       color: const Color(0xFFB3261E),
                       onTap: _c.running ? _finish : null,
@@ -659,7 +690,7 @@ class _LiveCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(color: accentOf(context).withValues(alpha: 0.13), borderRadius: BorderRadius.circular(8)),
-                  child: Text('يقال الآن', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: accentOf(context))),
+                  child: Text(t('nowSpeaking'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: accentOf(context))),
                 ),
               ]),
             ),
@@ -753,10 +784,10 @@ class _LiveStatusState extends State<_LiveStatus> with SingleTickerProviderState
   Widget build(BuildContext context) {
     final c = widget.c;
     final label = widget.preparing
-        ? 'جارٍ التجهيز…'
+        ? t('preparing')
         : c.paused
-            ? 'متوقف مؤقتًا'
-            : 'مباشر';
+            ? t('paused')
+            : t('live');
     final dot = c.paused || widget.preparing ? const Color(0xFF9E9E9E) : const Color(0xFFE5484D);
     return Glass(
       radius: 22,
@@ -795,13 +826,13 @@ class _TextSizeButton extends StatelessWidget {
           InkWell(
             customBorder: const CircleBorder(),
             onTap: onSmaller,
-            child: const Padding(padding: EdgeInsets.all(10), child: Text('ص', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900))),
+            child: Padding(padding: EdgeInsets.all(10), child: Text(t('letter'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900))),
           ),
           Container(width: 1, height: 18, color: Theme.of(context).dividerColor),
           InkWell(
             customBorder: const CircleBorder(),
             onTap: onBigger,
-            child: const Padding(padding: EdgeInsets.all(8), child: Text('ص', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900))),
+            child: Padding(padding: EdgeInsets.all(8), child: Text(t('letter'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900))),
           ),
         ]),
       );
@@ -864,15 +895,15 @@ class _ListeningEmptyState extends State<_ListeningEmpty> with SingleTickerProvi
           Text(
             widget.error ??
                 (widget.preparing
-                    ? 'جارٍ التجهيز…'
+                    ? t('preparing')
                     : widget.paused
-                        ? 'الترجمة متوقفة مؤقتًا'
-                        : 'أنصت إلى المحاضر…'),
+                        ? t('pausedTitle')
+                        : t('listening')),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: widget.error != null ? cs.error : cs.onSurface),
           ),
           const SizedBox(height: 6),
-          Text('ستظهر الترجمة هنا فور أن يبدأ الكلام',
+          Text(t('willAppear'),
               textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant)),
         ]),
       ),
@@ -918,7 +949,7 @@ Future<bool> confirm(BuildContext context,
   final ok = await showModalBottomSheet<bool>(
     context: context,
     backgroundColor: Colors.transparent,
-    builder: (_) => _ConfirmSheet(title: title, body: body, yes: yes, no: 'إلغاء', danger: danger),
+    builder: (_) => _ConfirmSheet(title: title, body: body, yes: yes, no: t('cancel'), danger: danger),
   );
   return ok == true;
 }
@@ -944,7 +975,7 @@ class _HistoryTabState extends State<HistoryTab> {
   }
 
   Future<void> reload() async {
-    final l = await Store.list();
+    final l = await loadSessions(widget.settings);
     if (mounted) {
       setState(() {
         _all = l;
@@ -958,9 +989,9 @@ class _HistoryTabState extends State<HistoryTab> {
     final day = DateTime(d.year, d.month, d.day);
     final today = DateTime(now.year, now.month, now.day);
     final diff = today.difference(day).inDays;
-    if (diff == 0) return 'اليوم';
-    if (diff == 1) return 'أمس';
-    if (diff < 7) return 'هذا الأسبوع';
+    if (diff == 0) return t('today');
+    if (diff == 1) return t('yesterday');
+    if (diff < 7) return t('thisWeek');
     return '${d.year}/${d.month.toString().padLeft(2, '0')}';
   }
 
@@ -984,16 +1015,16 @@ class _HistoryTabState extends State<HistoryTab> {
       child: RefreshIndicator(
         onRefresh: reload,
         child: ListView(padding: const EdgeInsets.only(bottom: 130), children: [
-          BigTitle('السجل',
+          BigTitle(t('tabHistory'),
               trailing: _all.isEmpty
                   ? null
-                  : Text('${_all.length} محاضرة', style: TextStyle(color: cs.onSurfaceVariant, fontWeight: FontWeight.w700))),
+                  : Text(t('lectures', {'n': _all.length}), style: TextStyle(color: cs.onSurfaceVariant, fontWeight: FontWeight.w700))),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
             child: TextField(
               onChanged: (v) => setState(() => _q = v),
               decoration: InputDecoration(
-                hintText: 'ابحث في العناوين والترجمات',
+                hintText: t('searchHistory'),
                 prefixIcon: const Icon(Icons.search_rounded),
                 filled: true,
                 fillColor: isDark(context) ? Colors.white.withValues(alpha: 0.08) : const Color(0x14000000),
@@ -1008,16 +1039,16 @@ class _HistoryTabState extends State<HistoryTab> {
               child: Column(children: [
                 Icon(Icons.history_rounded, size: 64, color: cs.outline),
                 const SizedBox(height: 14),
-                const Text('لا توجد محاضرات بعد', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                Text(t('noLectures'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
-                Text('كل محاضرة تترجمها تُحفظ هنا بنصّها العربي والأصلي.',
+                Text(t('noLecturesSub'),
                     textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.6)),
               ]),
             )
           else if (shown.isEmpty && q.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 50),
-              child: Center(child: Text('لا نتائج لـ «${_q.trim()}»', style: TextStyle(color: cs.onSurfaceVariant))),
+              child: Center(child: Text(t('noResults', {'q': _q.trim()}), style: TextStyle(color: cs.onSurfaceVariant))),
             ),
           for (final e in groups.entries)
             GroupCard(title: e.key, children: [
@@ -1025,7 +1056,7 @@ class _HistoryTabState extends State<HistoryTab> {
                 GroupTile(
                   icon: s.hasAudio ? Icons.graphic_eq_rounded : Icons.subject_rounded,
                   title: s.title,
-                  subtitle: '${fmtDate(s.created)}  •  ${fmtDuration(s.durationMs)}  •  ${s.segments.length} جملة',
+                  subtitle: '${fmtDate(s.created)}  •  ${fmtDuration(s.durationMs)}  •  ${t('sentences', {'n': s.segments.length})}',
                   onTap: () async {
                     await Navigator.of(context)
                         .push(MaterialPageRoute(builder: (_) => SessionPage(session: s, settings: widget.settings)));
@@ -1052,13 +1083,13 @@ class SessionPage extends StatefulWidget {
 class _SessionPageState extends State<SessionPage> {
   final _player = AudioPlayer();
   bool _audioReady = false;
-  int _view = 0; // 0 معًا، 1 العربية، 2 الأصل
+  int _view = 0; // 0 معًا، 1 الترجمة، 2 الأصل، 3 المعلَّمة
   int? _playing; // الجملة التي يُشغَّل صوتها
 
   Session get s => widget.session;
   SourceLang get srcLang => langOf(s.sourceLang);
   SourceLang get tgtLang => langOf(s.targetLang);
-  String get srcName => srcLang.nameAr;
+  String get srcName => langLabel(srcLang);
   File? _audio;
 
   @override
@@ -1093,7 +1124,10 @@ class _SessionPageState extends State<SessionPage> {
 
   String _text(int view) {
     final b = StringBuffer('${s.title}\n\n');
+    final only = view == 3;
+    if (only) view = 0;
     for (final e in s.segments) {
+      if (only && !e.marked) continue;
       if (view != 2) b.writeln(e.ar);
       if (view != 1) b.writeln(e.src);
       if (view == 0) b.writeln();
@@ -1103,7 +1137,7 @@ class _SessionPageState extends State<SessionPage> {
 
   void _copy(int view) {
     Clipboard.setData(ClipboardData(text: _text(view)));
-    toast(context, 'تم النسخ');
+    toast(context, t('copied'));
   }
 
   Future<void> _rename() async {
@@ -1122,7 +1156,7 @@ class _SessionPageState extends State<SessionPage> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Text('اسم المحاضرة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  Text(t('lectureName'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 14),
                   TextField(
                     controller: c,
@@ -1137,7 +1171,7 @@ class _SessionPageState extends State<SessionPage> {
                   const SizedBox(height: 14),
                   SizedBox(
                       width: double.infinity,
-                      child: SoftButton(label: 'حفظ', onTap: () => Navigator.pop(ctx, c.text.trim()))),
+                      child: SoftButton(label: t('save'), onTap: () => Navigator.pop(ctx, c.text.trim()))),
                 ]),
               ),
             ),
@@ -1153,7 +1187,7 @@ class _SessionPageState extends State<SessionPage> {
 
   Future<void> _delete() async {
     final ok = await confirm(context,
-        title: 'حذف المحاضرة؟', body: 'سيُحذف النص والتسجيل نهائيًا.', yes: 'حذف', danger: true);
+        title: t('deleteQ'), body: t('deleteBody'), yes: t('delete'), danger: true);
     if (ok) {
       await Store.delete(s.id);
       if (mounted) Navigator.pop(context);
@@ -1201,10 +1235,11 @@ class _SessionPageState extends State<SessionPage> {
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 for (final (key, icon, label) in [
-                  ('copy', Icons.copy_rounded, 'نسخ الجملة'),
-                  ('share', Icons.ios_share_rounded, 'مشاركة الجملة'),
-                  ('edit', Icons.edit_rounded, 'تعديل الترجمة'),
-                  ('del', Icons.delete_outline_rounded, 'حذف الجملة'),
+                  ('copy', Icons.copy_rounded, t('copySentence')),
+                  ('share', Icons.ios_share_rounded, t('shareSentence')),
+                  ('mark', e.marked ? Icons.bookmark_remove_rounded : Icons.bookmark_add_rounded, e.marked ? t('unmark') : t('mark')),
+                  ('edit', Icons.edit_rounded, t('editTranslation')),
+                  ('del', Icons.delete_outline_rounded, t('deleteSentence')),
                 ])
                   ListTile(
                     leading: IconSquare(icon, color: key == 'del' ? const Color(0xFFB3261E) : null),
@@ -1222,19 +1257,22 @@ class _SessionPageState extends State<SessionPage> {
     switch (v) {
       case 'copy':
         Clipboard.setData(ClipboardData(text: _view == 2 ? e.src : (_view == 1 ? e.ar : both)));
-        if (mounted) toast(context, 'نُسخت الجملة');
+        if (mounted) toast(context, t('sentenceCopied'));
       case 'share':
         await Share.share(both);
       case 'edit':
-        final t = await _editText('تعديل الترجمة', e.ar, tgtLang.rtl);
-        if (t != null && t.isNotEmpty) {
-          setState(() => e.ar = t);
+        final edited = await _editText(t('editTranslation'), e.ar, tgtLang.rtl);
+        if (edited != null && edited.isNotEmpty) {
+          setState(() => e.ar = edited);
           await Store.save(s);
         }
+      case 'mark':
+        setState(() => e.marked = !e.marked);
+        await Store.save(s);
       case 'del':
         setState(() => s.segments.removeAt(i));
         await Store.save(s);
-        if (mounted) toast(context, 'حُذفت الجملة');
+        if (mounted) toast(context, t('sentenceDeleted'));
     }
   }
 
@@ -1269,7 +1307,7 @@ class _SessionPageState extends State<SessionPage> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  SizedBox(width: double.infinity, child: SoftButton(label: 'حفظ', onTap: () => Navigator.pop(ctx, c.text.trim()))),
+                  SizedBox(width: double.infinity, child: SoftButton(label: t('save'), onTap: () => Navigator.pop(ctx, c.text.trim()))),
                 ]),
               ),
             ),
@@ -1292,14 +1330,14 @@ class _SessionPageState extends State<SessionPage> {
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 for (final (key, icon, label) in [
-                  ('share', Icons.ios_share_rounded, 'مشاركة النص'),
-                  ('file', Icons.description_rounded, 'مشاركة المحاضرة كملف نصي'),
-                  if (_audio != null) ('audio', Icons.audio_file_rounded, 'مشاركة التسجيل الصوتي أو حفظه'),
-                  ('copy0', Icons.copy_rounded, 'نسخ الترجمة والأصل معًا'),
-                  ('copy1', Icons.copy_rounded, 'نسخ الترجمة (${tgtLang.nameAr})'),
-                  ('copy2', Icons.copy_rounded, 'نسخ الأصل (${srcLang.nameAr})'),
-                  ('rename', Icons.edit_rounded, 'تغيير الاسم'),
-                  ('delete', Icons.delete_outline_rounded, 'حذف المحاضرة'),
+                  ('share', Icons.ios_share_rounded, t('shareText')),
+                  ('file', Icons.description_rounded, t('shareFile')),
+                  if (_audio != null) ('audio', Icons.audio_file_rounded, t('shareAudio')),
+                  ('copy0', Icons.copy_rounded, t('copyBoth')),
+                  ('copy1', Icons.copy_rounded, t('copyTranslation', {'lang': langLabel(tgtLang)})),
+                  ('copy2', Icons.copy_rounded, t('copyOriginal', {'lang': langLabel(srcLang)})),
+                  ('rename', Icons.edit_rounded, t('rename')),
+                  ('delete', Icons.delete_outline_rounded, t('deleteLecture')),
                 ])
                   ListTile(
                     leading: IconSquare(icon, color: key == 'delete' ? const Color(0xFFB3261E) : null),
@@ -1338,18 +1376,19 @@ class _SessionPageState extends State<SessionPage> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final fs = widget.settings.fontSize;
+    final shown = [for (var i = 0; i < s.segments.length; i++) if (_view != 3 || s.segments[i].marked) i];
     return KitPage(
       title: s.title,
       actions: [
-        GlassCircle(Icons.ios_share_rounded, size: 38, tip: 'مشاركة', onTap: () => Share.share(_text(_view), subject: s.title)),
+        GlassCircle(Icons.ios_share_rounded, size: 38, tip: t('share'), onTap: () => Share.share(_text(_view), subject: s.title)),
         const SizedBox(width: 8),
-        GlassCircle(Icons.more_horiz_rounded, size: 38, tip: 'المزيد', onTap: _menu),
+        GlassCircle(Icons.more_horiz_rounded, size: 38, tip: t('more'), onTap: _menu),
       ],
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: LensTabs(
-            items: ['معًا', 'الترجمة (${tgtLang.nameAr})', 'الأصل ($srcName)'],
+            items: [t('together'), t('translationOf', {'lang': langLabel(tgtLang)}), t('originalOf', {'lang': srcName}), t('bookmarked')],
             selected: _view,
             onChanged: (i) => setState(() => _view = i),
           ),
@@ -1359,18 +1398,25 @@ class _SessionPageState extends State<SessionPage> {
           child: Row(children: [
             Icon(Icons.schedule_rounded, size: 15, color: cs.onSurfaceVariant),
             const SizedBox(width: 4),
-            Text('${fmtDate(s.created)}  •  ${fmtDuration(s.durationMs)}  •  ${s.segments.length} جملة',
+            Text('${fmtDate(s.created)}  •  ${fmtDuration(s.durationMs)}  •  ${t('sentences', {'n': s.segments.length})}',
                 style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
           ]),
         ),
         Expanded(
-          child: s.segments.isEmpty
-              ? Center(child: Text('لم تُسجَّل جمل في هذه المحاضرة', style: TextStyle(color: cs.onSurfaceVariant)))
+          child: shown.isEmpty
+              ? Center(
+                  child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Text(_view == 3 ? t('noBookmarks') : t('noSentences'),
+                      textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.6)),
+                ))
               : ListView.builder(
                   padding: EdgeInsets.fromLTRB(16, 4, 16, _audioReady ? 120 : 40),
-                  itemCount: s.segments.length,
-                  itemBuilder: (_, i) {
+                  itemCount: shown.length,
+                  itemBuilder: (_, k) {
+                    final i = shown[k];
                     final e = s.segments[i];
+                    final view = _view == 3 ? 0 : _view;
                     final on = _playing == i;
                     return GestureDetector(
                       onTap: _audioReady ? () => _seek(i) : null,
@@ -1394,31 +1440,35 @@ class _SessionPageState extends State<SessionPage> {
                               child: Text(fmtDuration(e.t),
                                   style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: accentOf(context))),
                             ),
+                            if (e.marked) ...[
+                              const SizedBox(width: 8),
+                              Icon(Icons.bookmark_rounded, size: 18, color: accentOf(context)),
+                            ],
                             const Spacer(),
                             if (_audioReady)
                               Icon(on ? Icons.graphic_eq_rounded : Icons.play_circle_outline_rounded,
                                   size: 18, color: on ? accentOf(context) : cs.outline),
                           ]),
                           const SizedBox(height: 8),
-                          if (_view != 2)
+                          if (view != 2)
                             Text(e.ar.isEmpty ? '…' : e.ar,
                                 textAlign: tgtLang.rtl ? TextAlign.right : TextAlign.left,
                                 textDirection: tgtLang.rtl ? TextDirection.rtl : TextDirection.ltr,
                                 style: TextStyle(fontSize: fs * 0.88, height: 1.65, fontWeight: FontWeight.w600)),
-                          if (_view == 0) ...[
+                          if (view == 0) ...[
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               child: Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.6)),
                             ),
                           ],
-                          if (_view != 1)
+                          if (view != 1)
                             Text(e.src,
                                 textAlign: srcLang.rtl ? TextAlign.right : TextAlign.left,
                                 textDirection: srcLang.rtl ? TextDirection.rtl : TextDirection.ltr,
                                 style: TextStyle(
-                                    fontSize: _view == 2 ? fs * 0.8 : math.max(14, fs * 0.62),
+                                    fontSize: view == 2 ? fs * 0.8 : math.max(14, fs * 0.62),
                                     height: 1.55,
-                                    color: _view == 2 ? cs.onSurface : cs.onSurfaceVariant)),
+                                    color: view == 2 ? cs.onSurface : cs.onSurfaceVariant)),
                         ]),
                       ),
                     );
@@ -1517,8 +1567,51 @@ class _SettingsTabState extends State<SettingsTab> {
     _countSessions();
   }
 
+  Future<void> _chooseUiLang() async {
+    final codes = ['auto', ...kTables.keys];
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.72),
+            child: Glass(
+              radius: 30,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+                  child: Text(t('appLanguage'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                ),
+                Flexible(
+                  child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 10), children: [
+                    for (final c in codes)
+                      ListTile(
+                        leading: IconSquare(c == 'auto' ? Icons.phone_iphone_rounded : Icons.translate_rounded),
+                        title: Text(c == 'auto' ? t('auto') : langOf(c).native,
+                            style: const TextStyle(fontWeight: FontWeight.w700)),
+                        trailing: st.uiLang == c ? Icon(Icons.check_circle_rounded, color: accentOf(ctx)) : null,
+                        onTap: () => Navigator.pop(ctx, c),
+                      ),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (v != null && v != st.uiLang) {
+      st.uiLang = v;
+      I18n.apply(st);
+      await _save();
+    }
+  }
+
   Future<void> _countSessions() async {
-    final l = await Store.list();
+    final l = await loadSessions(st);
     if (mounted) setState(() => _count = l.length);
   }
 
@@ -1539,10 +1632,10 @@ class _SettingsTabState extends State<SettingsTab> {
     return SafeArea(
       bottom: false,
       child: ListView(padding: const EdgeInsets.only(bottom: 130), children: [
-        const BigTitle('الإعدادات'),
+        BigTitle(t('tabSettings')),
         GroupCard(
-          title: 'اللغة',
-          footer: 'اضغط على أي لغة لتغييرها، وعلى السهمين بينهما لتبديلهما. الأصل: من الإنجليزية إلى العربية.',
+          title: t('language'),
+          footer: t('langFooter'),
           children: [
             Padding(
               padding: const EdgeInsets.all(12),
@@ -1551,24 +1644,33 @@ class _SettingsTabState extends State<SettingsTab> {
                 setState(() {});
               }),
             ),
+            Builder(builder: (_) {
+              final (a, b) = I18n.defaultPair();
+              return GroupTile(
+                icon: Icons.restart_alt_rounded,
+                title: t('resetLangs', {'pair': '${langLabel(langOf(a))} ${I18n.rtl ? '←' : '→'} ${langLabel(langOf(b))}'}),
+                onTap: () {
+                  st.sourceLang = a;
+                  st.targetLang = b;
+                  _save();
+                },
+              );
+            }),
             GroupTile(
-              icon: Icons.restart_alt_rounded,
-              title: 'إرجاع إلى الإنجليزية ← العربية',
-              onTap: () {
-                st.sourceLang = 'en';
-                st.targetLang = 'ar';
-                _save();
-              },
+              icon: Icons.language_rounded,
+              title: t('appLanguage'),
+              subtitle: st.uiLang == 'auto' ? t('auto') : langLabel(langOf(st.uiLang)),
+              onTap: _chooseUiLang,
             ),
           ],
         ),
         GroupCard(
-          title: 'التسجيل',
-          footer: 'يُحفظ صوت المحاضرة مع النص على هاتفك، وتستطيع مشاركته أو حفظه في الملفات من صفحة المحاضرة. مع محرّك الهاتف قد لا تسمح بعض الأجهزة بالتسجيل والترجمة معًا؛ أما Deepgram فيسجّل دائمًا.',
+          title: t('recording'),
+          footer: t('recordFooter'),
           children: [
             GroupTile(
               icon: Icons.mic_rounded,
-              title: 'تسجيل صوت المحاضرة',
+              title: t('recordAudio'),
               trailing: Switch(
                 value: st.recordAudio,
                 onChanged: (v) {
@@ -1580,35 +1682,35 @@ class _SettingsTabState extends State<SettingsTab> {
           ],
         ),
         GroupCard(
-          title: 'المحرّكات',
-          footer: 'محرّك الهاتف مجاني. ولأعلى دقة مع تسجيل الصوت اختر Deepgram، ولترجمة تفهم المصطلحات الشرعية أضف مفتاح Gemini.',
+          title: t('engines'),
+          footer: t('enginesFooter'),
           children: [
             GroupTile(
               icon: Icons.graphic_eq_rounded,
-              title: 'التعرف على الكلام',
-              subtitle: st.usesDeepgram ? 'Deepgram' : (st.engine == 'deepgram' && st.lang.deepgramCode == null ? 'محرّك الهاتف (Deepgram لا يدعم ${st.lang.nameAr})' : 'محرّك الهاتف'),
+              title: t('speechRecognition'),
+              subtitle: st.usesDeepgram ? 'Deepgram' : (st.engine == 'deepgram' && st.lang.deepgramCode == null ? t('phoneEngineNoDg', {'lang': langLabel(st.lang)}) : t('phoneEngine')),
               onTap: () => _open(EnginePage(settings: st)),
             ),
             GroupTile(
               icon: Icons.g_translate_rounded,
-              title: 'الترجمة',
-              subtitle: st.geminiKey.isNotEmpty ? 'Gemini' : 'ترجمة جوجل على الجهاز',
+              title: t('translation'),
+              subtitle: st.geminiKey.isNotEmpty ? 'Gemini' : t('deviceTranslate'),
               onTap: () => _open(TranslationPage(settings: st)),
             ),
           ],
         ),
-        GroupCard(title: 'العرض', children: [
+        GroupCard(title: t('display'), children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
                 const IconSquare(Icons.contrast_rounded),
                 const SizedBox(width: 14),
-                const Text('المظهر', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
+                Text(t('appearance'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
               ]),
               const SizedBox(height: 12),
               LensTabs(
-                items: const ['حسب الجهاز', 'فاتح', 'ليلي'],
+                items: [t('system'), t('light'), t('dark')],
                 selected: switch (st.theme) { 'light' => 1, 'dark' => 2, _ => 0 },
                 onChanged: (i) {
                   st.theme = ['system', 'light', 'dark'][i];
@@ -1623,7 +1725,7 @@ class _SettingsTabState extends State<SettingsTab> {
               Row(children: [
                 const IconSquare(Icons.format_size_rounded),
                 const SizedBox(width: 14),
-                const Expanded(child: Text('حجم خط الترجمة', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5))),
+                Expanded(child: Text(t('fontSize'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5))),
                 Text('${st.fontSize.round()}', style: TextStyle(fontWeight: FontWeight.w800, color: accentOf(context))),
               ]),
               Slider(
@@ -1640,15 +1742,15 @@ class _SettingsTabState extends State<SettingsTab> {
                 decoration: BoxDecoration(
                     color: isDark(context) ? Colors.white10 : const Color(0x0A000000),
                     borderRadius: BorderRadius.circular(16)),
-                child: Text('إن الصبر عند الشدائد من أعظم أسباب الثبات.',
+                child: Text(t('preview'),
                     textAlign: TextAlign.right, style: TextStyle(fontSize: st.fontSize, height: 1.6, fontWeight: FontWeight.w600)),
               ),
             ]),
           ),
           GroupTile(
             icon: Icons.subtitles_rounded,
-            title: 'إظهار الأصل تحت الترجمة',
-            subtitle: 'أثناء المحاضرة، بخط صغير',
+            title: t('showOriginal'),
+            subtitle: t('showOriginalSub'),
             trailing: Switch(
               value: st.showSrcLive,
               onChanged: (v) {
@@ -1659,8 +1761,8 @@ class _SettingsTabState extends State<SettingsTab> {
           ),
           GroupTile(
             icon: Icons.light_mode_rounded,
-            title: 'إبقاء الشاشة مضيئة',
-            subtitle: 'طوال المحاضرة',
+            title: t('keepScreen'),
+            subtitle: t('keepScreenSub'),
             trailing: Switch(
               value: st.keepScreenOn,
               onChanged: (v) {
@@ -1670,32 +1772,49 @@ class _SettingsTabState extends State<SettingsTab> {
             ),
           ),
         ]),
-        GroupCard(title: 'البيانات', footer: 'المحاضرات محفوظة على هاتفك فقط، ولا تُرفع إلى أي مكان.', children: [
-          GroupTile(icon: Icons.folder_rounded, title: 'المحاضرات المحفوظة', subtitle: '$_count محاضرة'),
+        GroupCard(title: t('data'), footer: t('dataFooter'), children: [
+          GroupTile(icon: Icons.folder_rounded, title: t('savedLectures'), subtitle: t('lectures', {'n': _count})),
           GroupTile(
             icon: Icons.delete_sweep_rounded,
             color: const Color(0xFFB3261E),
-            title: 'حذف كل المحاضرات',
+            title: t('deleteAll'),
             onTap: _count == 0
                 ? null
                 : () async {
                     final ok = await confirm(context,
-                        title: 'حذف كل المحاضرات؟',
-                        body: 'ستُحذف كل النصوص والتسجيلات نهائيًا، ولا يمكن استرجاعها.',
-                        yes: 'حذف الكل',
+                        title: t('deleteAllQ'),
+                        body: t('deleteAllBody'),
+                        yes: t('deleteAllBtn'),
                         danger: true);
                     if (!ok) return;
                     for (final s in await Store.list()) {
                       await Store.delete(s.id);
                     }
                     await _countSessions();
-                    if (context.mounted) toast(context, 'حُذفت كل المحاضرات');
+                    if (context.mounted) toast(context, t('allDeleted'));
                   },
+          ),
+        ]),
+        GroupCard(title: t('about'), footer: t('aboutBody'), children: [
+          GroupTile(
+            icon: Icons.send_rounded,
+            title: t('contactDev'),
+            subtitle: '@alhsaar4',
+            onTap: () => Share.share('https://t.me/alhsaar4'),
+          ),
+          GroupTile(
+            icon: Icons.shield_outlined,
+            title: t('privacy'),
+            subtitle: 'www774475437-svg.github.io/masjid-translate/privacy.html',
+            onTap: () {
+              Clipboard.setData(const ClipboardData(text: 'https://www774475437-svg.github.io/masjid-translate/privacy.html'));
+              toast(context, t('copied'));
+            },
           ),
         ]),
         const SizedBox(height: 18),
         Center(
-          child: Text('الإصدار $kAppVersion',
+          child: Text(t('version', {'v': kAppVersion}),
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
         ),
         const SizedBox(height: 4),
@@ -1735,23 +1854,23 @@ class _EnginePageState extends State<EnginePage> {
 
   @override
   Widget build(BuildContext context) => KitPage(
-        title: 'التعرف على الكلام',
+        title: t('speechRecognition'),
         body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
-          GroupCard(title: 'المحرّك', children: [
-            _choice('device', Icons.phone_iphone_rounded, 'محرّك الهاتف', 'مجاني ويعمل فورًا، لكنه لا يسجّل الصوت'),
-            _choice('deepgram', Icons.graphic_eq_rounded, 'Deepgram', 'الأدق، ويسجّل صوت المحاضرة كاملًا'),
+          GroupCard(title: t('engineSection'), children: [
+            _choice('device', Icons.phone_iphone_rounded, t('phoneEngine'), t('phoneEngineSub')),
+            _choice('deepgram', Icons.graphic_eq_rounded, 'Deepgram', t('deepgramSub')),
           ]),
           if (st.engine == 'deepgram')
             GroupCard(
-              title: 'مفتاح Deepgram',
-              footer: 'أنشئ مفتاحًا مجانيًا من موقع deepgram.com ثم الصقه هنا. يبقى المفتاح على هاتفك فقط.',
+              title: t('dgKey'),
+              footer: t('dgFooter'),
               children: [
                 Padding(
                   padding: const EdgeInsets.all(12),
                   child: TextField(
                     controller: _key,
                     textDirection: TextDirection.ltr,
-                    decoration: const InputDecoration(hintText: 'الصق المفتاح هنا', border: InputBorder.none),
+                    decoration: InputDecoration(hintText: t('pasteKey'), border: InputBorder.none),
                   ),
                 ),
               ],
@@ -1781,28 +1900,28 @@ class _TranslationPageState extends State<TranslationPage> {
 
   @override
   Widget build(BuildContext context) => KitPage(
-        title: 'الترجمة',
+        title: t('translation'),
         body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
-          const GroupCard(title: 'كيف تعمل', children: [
+          GroupCard(title: t('howItWorks'), children: [
             GroupTile(
                 icon: Icons.bolt_rounded,
-                title: 'ترجمة فورية على الجهاز',
-                subtitle: 'تظهر الجملة بالعربية وهي تُقال، بترجمة جوجل.'),
+                title: t('instant'),
+                subtitle: t('instantSub')),
             GroupTile(
                 icon: Icons.auto_fix_high_rounded,
-                title: 'ترجمة دقيقة بعد اكتمال الجملة',
-                subtitle: 'مع مفتاح Gemini تُصحَّح الجملة وتُترجم بالمصطلحات الشرعية الصحيحة.'),
+                title: t('precise'),
+                subtitle: t('preciseSub')),
           ]),
           GroupCard(
-            title: 'مفتاح Gemini (اختياري)',
-            footer: 'من موقع aistudio.google.com أنشئ مفتاحًا مجانيًا والصقه هنا. يبقى على هاتفك فقط.',
+            title: t('geminiKey'),
+            footer: t('geminiFooter'),
             children: [
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: TextField(
                   controller: _key,
                   textDirection: TextDirection.ltr,
-                  decoration: const InputDecoration(hintText: 'الصق المفتاح هنا', border: InputBorder.none),
+                  decoration: InputDecoration(hintText: t('pasteKey'), border: InputBorder.none),
                 ),
               ),
             ],

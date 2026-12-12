@@ -32,6 +32,7 @@ const sourceLangs = <SourceLang>[
   SourceLang('bn', 'البنغالية', 'বাংলা', 'bn_BD', null, TranslateLanguage.bengali, 'Bengali'),
   SourceLang('ru', 'الروسية', 'Русский', 'ru_RU', 'ru', TranslateLanguage.russian, 'Russian'),
   SourceLang('zh', 'الصينية', '中文', 'zh_CN', 'zh', TranslateLanguage.chinese, 'Chinese'),
+  SourceLang('ja', 'اليابانية', '日本語', 'ja_JP', 'ja', TranslateLanguage.japanese, 'Japanese'),
   SourceLang('it', 'الإيطالية', 'Italiano', 'it_IT', 'it', TranslateLanguage.italian, 'Italian'),
   SourceLang('sw', 'السواحيلية', 'Kiswahili', 'sw_KE', null, TranslateLanguage.swahili, 'Swahili'),
 ];
@@ -51,6 +52,9 @@ class AppSettings {
   /// تسجيل صوت المحاضرة وحفظه على الهاتف.
   bool recordAudio;
 
+  /// لغة الواجهة: auto (لغة الهاتف) أو رمز لغة.
+  String uiLang;
+
   /// المظهر: system (حسب الجهاز) / light / dark
   String theme;
 
@@ -67,6 +71,7 @@ class AppSettings {
     this.sourceLang = 'en',
     this.targetLang = 'ar',
     this.recordAudio = true,
+    this.uiLang = 'auto',
     this.fontSize = 24,
     this.theme = 'system',
     this.showSrcLive = false,
@@ -84,8 +89,20 @@ class AppSettings {
     targetLang = t;
   }
 
-  static Future<AppSettings> load() async {
+  /// عند أول فتح تُختار اللغتان حسب لغة الهاتف (انظر I18n.defaultPair).
+  static Future<AppSettings> load({(String, String)? firstPair}) async {
     final p = await SharedPreferences.getInstance();
+    final first = !(p.getBool('firstRunDone') ?? false) && p.getString('sourceLang') == null;
+    final s = await _read(p);
+    if (first && firstPair != null) {
+      s.sourceLang = firstPair.$1;
+      s.targetLang = firstPair.$2;
+      await s.save();
+    }
+    return s;
+  }
+
+  static Future<AppSettings> _read(SharedPreferences p) async {
     return AppSettings(
       engine: p.getString('engine') ?? 'device',
       deepgramKey: p.getString('deepgramKey') ?? '',
@@ -93,6 +110,7 @@ class AppSettings {
       sourceLang: p.getString('sourceLang') ?? 'en',
       targetLang: p.getString('targetLang') ?? 'ar',
       recordAudio: p.getBool('recordAudio') ?? true,
+      uiLang: p.getString('uiLang') ?? 'auto',
       fontSize: p.getDouble('fontSize') ?? 24,
       theme: p.getString('theme') ?? 'system',
       showSrcLive: p.getBool('showSrcLive') ?? false,
@@ -108,6 +126,8 @@ class AppSettings {
     await p.setString('sourceLang', sourceLang);
     await p.setString('targetLang', targetLang);
     await p.setBool('recordAudio', recordAudio);
+    await p.setString('uiLang', uiLang);
+    await p.setBool('firstRunDone', true);
     await p.setDouble('fontSize', fontSize);
     await p.setString('theme', theme);
     await p.setBool('showSrcLive', showSrcLive);

@@ -17,7 +17,11 @@ d = plistlib.loads(p.read_bytes())
 d['CFBundleDisplayName'] = 'ترجمة المسجد'
 d['CFBundleName'] = 'MasjidTranslate'
 d['CFBundleDevelopmentRegion'] = 'ar'
-d['CFBundleLocalizations'] = ['ar', 'en']
+import sys  # noqa: E402
+sys.path.insert(0, 'tool')
+from ios_strings import write as write_strings  # noqa: E402
+
+d['CFBundleLocalizations'] = write_strings(ios / 'Runner')
 d['ITSAppUsesNonExemptEncryption'] = False
 d['UIBackgroundModes'] = ['audio']  # يستمر التسجيل والترجمة لو انطفأت الشاشة
 d['NSMicrophoneUsageDescription'] = 'يستمع التطبيق إلى المحاضر ليحوّل كلامه إلى نص ويترجمه، ويسجّل الصوت لتعيد سماعه.'

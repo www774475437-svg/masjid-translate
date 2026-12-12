@@ -8,6 +8,7 @@ import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:web_socket_channel/io.dart';
 
+import 'i18n.dart';
 import 'settings.dart';
 
 /// واجهة موحّدة لمحرّكات التعرف على الكلام.
@@ -66,7 +67,7 @@ class DeviceRecognizer extends Recognizer {
       },
     );
     if (!ok) {
-      onError?.call('لم يتمكن الهاتف من تشغيل التعرف على الكلام. تأكد من إذن الميكروفون ومن وجود تطبيق Google.');
+      onError?.call(t('errSpeech'));
       return;
     }
     _active = true;
@@ -141,7 +142,7 @@ class DeepgramRecognizer extends Recognizer {
   @override
   Future<void> start({String? audioPath}) async {
     if (!await _rec.hasPermission()) {
-      onError?.call('يحتاج التطبيق إذن الميكروفون.');
+      onError?.call(t('errMic'));
       return;
     }
     _active = true;
@@ -188,7 +189,7 @@ class DeepgramRecognizer extends Recognizer {
         if (_active) _reconnect();
       });
     } catch (e) {
-      onError?.call('تعذّر الاتصال بـ Deepgram. تأكد من الإنترنت ومن صحة المفتاح.');
+      onError?.call(t('errDeepgram'));
       if (_active) _reconnect();
     }
   }

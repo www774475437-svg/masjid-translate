@@ -8,15 +8,17 @@ class Segment {
   int t; // بالملّي ثانية من بداية المحاضرة
   String src;
   String ar;
+  bool marked;
 
-  Segment({required this.t, required this.src, this.ar = ''});
+  Segment({required this.t, required this.src, this.ar = '', this.marked = false});
 
-  Map<String, dynamic> toJson() => {'t': t, 'src': src, 'ar': ar};
+  Map<String, dynamic> toJson() => {'t': t, 'src': src, 'ar': ar, if (marked) 'm': true};
 
   factory Segment.fromJson(Map<String, dynamic> j) => Segment(
         t: (j['t'] ?? 0) as int,
         src: (j['src'] ?? j['en'] ?? '') as String,
         ar: (j['ar'] ?? '') as String,
+        marked: (j['m'] ?? false) as bool,
       );
 }
 

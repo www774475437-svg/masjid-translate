@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'i18n.dart';
 import 'kit.dart';
 import 'pages.dart';
 import 'settings.dart';
 
-/// يتغيّر كلما تغيّرت الإعدادات، فيعاد رسم التطبيق (المظهر وحجم الخط…).
+/// يتغيّر كلما تغيّرت الإعدادات، فيعاد رسم التطبيق (اللغة والمظهر وحجم الخط…).
 final settingsTick = ValueNotifier<int>(0);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final settings = await AppSettings.load();
+  final settings = await AppSettings.load(firstPair: I18n.defaultPair());
+  I18n.apply(settings);
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(MasjidApp(settings: settings));
 }
@@ -23,19 +26,36 @@ class MasjidApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
       valueListenable: settingsTick,
-      builder: (_, __, ___) => MaterialApp(
-        title: 'ترجمة المسجد',
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(false),
-        darkTheme: buildTheme(true),
-        themeMode: switch (settings.theme) {
-          'light' => ThemeMode.light,
-          'dark' => ThemeMode.dark,
-          _ => ThemeMode.system,
-        },
-        builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
-        home: RootShell(settings: settings, onSettingsChanged: () => settingsTick.value++),
-      ),
+      builder: (_, __, ___) {
+        I18n.apply(settings);
+        return MaterialApp(
+          title: t('appName'),
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(false),
+          darkTheme: buildTheme(true),
+          themeMode: switch (settings.theme) {
+            'light' => ThemeMode.light,
+            'dark' => ThemeMode.dark,
+            _ => ThemeMode.system,
+          },
+          locale: Locale(I18n.ui),
+          supportedLocales: [for (final c in kTables.keys) Locale(c)],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          builder: (context, child) => Directionality(
+            textDirection: I18n.rtl ? TextDirection.rtl : TextDirection.ltr,
+            child: child!,
+          ),
+          home: RootShell(
+            key: ValueKey(I18n.ui),
+            settings: settings,
+            onSettingsChanged: () => settingsTick.value++,
+          ),
+        );
+      },
     );
   }
 }

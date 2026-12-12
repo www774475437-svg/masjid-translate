@@ -38,6 +38,7 @@ ThemeData buildTheme(bool dark) {
   );
   return ThemeData(
     useMaterial3: true,
+    fontFamily: 'Tajawal',
     colorScheme: scheme,
     scaffoldBackgroundColor: bg,
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
@@ -172,13 +173,17 @@ class GlassCircle extends StatelessWidget {
 /// زر الرجوع الدائري.
 class CrystalBack extends StatelessWidget {
   final VoidCallback? onTap;
-  const CrystalBack({super.key, this.onTap});
+  final String? tip;
+  const CrystalBack({super.key, this.onTap, this.tip});
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsetsDirectional.only(start: 10),
         child: Center(
-          child: GlassCircle(Icons.chevron_right_rounded,
-              size: 38, tip: 'رجوع', onTap: onTap ?? () => Navigator.of(context).maybePop()),
+          child: GlassCircle(
+              Directionality.of(context) == TextDirection.rtl ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
+              size: 38,
+              tip: tip,
+              onTap: onTap ?? () => Navigator.of(context).maybePop()),
         ),
       );
 }
@@ -625,7 +630,9 @@ class GroupTile extends StatelessWidget {
       subtitle: subtitle == null ? null : Text(subtitle!, style: const TextStyle(fontSize: 12.5, height: 1.5)),
       trailing: trailing ??
           (onTap != null
-              ? Icon(Icons.chevron_left_rounded, color: Theme.of(context).colorScheme.outline)
+              ? Icon(
+                  Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                  color: Theme.of(context).colorScheme.outline)
               : null),
     );
   }
@@ -650,13 +657,15 @@ class KitPage extends StatelessWidget {
   final Widget body;
   final bool back;
   final PreferredSizeWidget? bottom;
-  const KitPage({super.key, required this.title, required this.body, this.actions, this.back = true, this.bottom});
+  final String? backTip;
+  const KitPage(
+      {super.key, required this.title, required this.body, this.actions, this.back = true, this.bottom, this.backTip});
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
           leadingWidth: back ? 56 : 0,
-          leading: back ? const CrystalBack() : null,
+          leading: back ? CrystalBack(tip: backTip) : null,
           title: Text(title, overflow: TextOverflow.ellipsis),
           actions: [...?actions, const SizedBox(width: 10)],
           bottom: bottom,

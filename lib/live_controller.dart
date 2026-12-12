@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'demo.dart';
+import 'i18n.dart';
 import 'models.dart';
 import 'recognizers.dart';
 import 'settings.dart';
@@ -49,12 +51,22 @@ class LiveController extends ChangeNotifier {
     final now = DateTime.now();
     final s = Session(
       id: now.millisecondsSinceEpoch.toString(),
-      title: 'محاضرة ${fmtDate(now)}',
+      title: t('lectureTitle', {'date': fmtDate(now)}),
       created: now,
       sourceLang: settings.lang.code,
       targetLang: settings.target.code,
     );
     session = s;
+    if (isDemo) {
+      running = true;
+      _watch
+        ..reset()
+        ..start();
+      _tick = Timer.periodic(const Duration(seconds: 1), (_) => notifyListeners());
+      notifyListeners();
+      _runDemo();
+      return;
+    }
     final rec = settings.usesDeepgram
         ? DeepgramRecognizer(settings.lang, settings.deepgramKey)
         : DeviceRecognizer(settings.lang);
@@ -77,6 +89,40 @@ class LiveController extends ChangeNotifier {
         : null;
     await rec.start(audioPath: path);
     await Store.save(s);
+  }
+
+  /// عرض للتصوير: الجمل تُقال كلمةً كلمة وتظهر ترجمتها.
+  Future<void> _runDemo() async {
+    final src = demoSentences(settings.lang.code), dst = demoSentences(settings.target.code);
+    final fast = kDemo == 'live';
+    for (var i = 0; i < src.length && running; i++) {
+      final words = src[i].split(' ');
+      final tw = dst[i].split(' ');
+      _segStart = elapsedMs;
+      for (var w = 1; w <= words.length && running; w++) {
+        pendingSrc = words.take(w).join(' ');
+        final k = (tw.length * w / words.length).ceil();
+        pendingAr = w < 3 ? '' : tw.take(k).join(' ');
+        notifyListeners();
+        await Future.delayed(Duration(milliseconds: fast ? 30 : 260));
+      }
+      final seg = Segment(t: _segStart ?? 0, src: src[i], ar: dst[i]);
+      _segStart = null;
+      pendingSrc = '';
+      pendingAr = '';
+      session?.segments.add(seg);
+      notifyListeners();
+      // في صورة الصفحة المباشرة تبقى الجملة الأخيرة «تُقال الآن»
+      if (fast && i == src.length - 2) {
+        final last = src.last.split(' ');
+        pendingSrc = last.take((last.length * 0.7).ceil()).join(' ');
+        final tl = dst.last.split(' ');
+        pendingAr = tl.take((tl.length * 0.7).ceil()).join(' ');
+        notifyListeners();
+        return;
+      }
+      await Future.delayed(Duration(milliseconds: fast ? 30 : 700));
+    }
   }
 
   // ───────── تقطيع الكلام إلى جمل ─────────
