@@ -8,6 +8,16 @@ BID="com.abualathari.masjidTranslate"
 OUT="raw"
 mkdir -p "$OUT"
 
+# يشغّل أمرًا ويوقفه إن تجاوز المدة (بلا حاجة إلى أداة timeout)
+limit() {
+  local secs="$1"; shift
+  "$@" & local pid=$!
+  ( sleep "$secs"; kill -9 "$pid" 2>/dev/null ) & local dog=$!
+  local rc=0; wait "$pid" || rc=$?
+  kill "$dog" 2>/dev/null || true; wait "$dog" 2>/dev/null || true
+  return $rc
+}
+
 DT=$(xcrun simctl list devicetypes | grep -E "iPhone 1[6-9] Pro Max" | tail -1 | sed -E 's/.*\((com\.apple[^)]*)\).*/\1/')
 RT=$(xcrun simctl list runtimes | grep -E "^iOS" | grep -v unavailable | tail -1 | sed -E 's/.* - (com\.apple[^ ]*).*/\1/')
 echo "device $DT runtime $RT"
@@ -27,9 +37,9 @@ locale_of() {
 }
 
 fresh() {
-  xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
-  xcrun simctl uninstall "$UDID" "$BID" 2>/dev/null || true
-  xcrun simctl install "$UDID" "$APP"
+  limit 30 xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
+  limit 60 xcrun simctl uninstall "$UDID" "$BID" 2>/dev/null || true
+  limit 120 xcrun simctl install "$UDID" "$APP" || { echo "install retry"; xcrun simctl install "$UDID" "$APP"; }
 }
 
 # يكتب اسم الصفحة في مجلد التطبيق ثم يفتحه، وينتظر حتى تظهر الصفحة
@@ -40,7 +50,7 @@ open_on() {
   mkdir -p "$DATA/Documents"
   echo "$S" > "$DATA/Documents/demo.txt"
   rm -f "$DATA/Documents/"*.mark
-  SIMCTL_CHILD_DEMO="$S" xcrun simctl launch "$UDID" "$BID" -AppleLanguages "($AL)" -AppleLocale "$LOC" >/dev/null
+  SIMCTL_CHILD_DEMO="$S" limit 90 xcrun simctl launch "$UDID" "$BID" -AppleLanguages "($AL)" -AppleLocale "$LOC" >/dev/null
 }
 
 # ينتظر علامة يكتبها التطبيق (shown أو ready)، حتى 150 ثانية
@@ -64,7 +74,7 @@ for L in $LANGS; do
     open_on "$S" "$AL" "$LOC"
     wait_mark shown
     sleep 1
-    xcrun simctl io "$UDID" screenshot --type=png "$OUT/$L/$S.png" >/dev/null
+    limit 60 xcrun simctl io "$UDID" screenshot --type=png "$OUT/$L/$S.png" >/dev/null || echo "shot failed"
     echo "$L $S"
   done
   # الفيديو: الصفحة المباشرة والجمل تُقال وتُترجم
@@ -75,7 +85,11 @@ for L in $LANGS; do
   xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT/$L/live.mov" >/dev/null 2>&1 &
   REC=$!
   sleep 34
-  kill -INT "$REC"; wait "$REC" || true
+  kill -INT "$REC" 2>/dev/null || true
+  # إن لم يتوقف التسجيل خلال 20 ثانية نوقفه بالقوة حتى لا يعلق الجهاز
+  for _ in $(seq 1 40); do kill -0 "$REC" 2>/dev/null || break; sleep 0.5; done
+  kill -9 "$REC" 2>/dev/null || true
+  wait "$REC" 2>/dev/null || true
   echo "$L video"
 done
 xcrun simctl shutdown "$UDID" || true

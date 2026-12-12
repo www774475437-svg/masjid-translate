@@ -77,8 +77,15 @@ jobs:
           python3 tool/store/frame.py "$(echo $LANGS | tr ' ' ',')"
       - name: Keep them on the store-media branch
         run: |
-          mkdir -p store-media && cp -r raw store-media/raw-shots
+          # نضيف اللغات الجديدة فوق ما حُفظ سابقًا، فلا تضيع لغة صُوّرت من قبل
+          git clone -q --depth 1 -b store-media "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" old || mkdir -p old
+          rm -rf old/.git
+          for d in store-media/*/; do n=$(basename "$d"); rm -rf "old/$n"; done
+          for d in raw/*/; do n=$(basename "$d"); rm -rf "old/raw-shots/$n"; done
+          mkdir -p store-media/raw-shots && cp -r raw/. store-media/raw-shots/
           rm -f store-media/raw-shots/*/live.mov
+          cp -rn old/. store-media/ 2>/dev/null || true
+          ls store-media
           cd store-media
           git init -q -b store-media
           git config user.name www774475437-svg
