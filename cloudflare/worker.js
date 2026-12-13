@@ -6,7 +6,9 @@
 // المفاتيح تُوضع في إعدادات الـ Worker كـ Secrets باسم DEEPGRAM_KEY و GEMINI_KEY.
 
 const APP_HEADER = 'masjid-translate';
-const MODEL = 'gemini-2.5-flash';
+// تجرَّب النماذج بالترتيب، ويُحفظ أول نموذج يعمل (جوجل توقف النماذج القديمة مع الوقت)
+const MODELS = ['gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash'];
+let goodModel = null;
 
 // حدّ بسيط لكل عنوان: يمنع العبث بالرصيد
 const hits = new Map();
@@ -60,18 +62,28 @@ export default {
         return json({ error: 'bad body' }, 400);
       }
       if (typeof prompt !== 'string' || !prompt) return json({ error: 'bad body' }, 400);
-      const r = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${env.GEMINI_KEY}`,
-        {
+      const ask = (model, thinking) =>
+        fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_KEY}`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.2, thinkingConfig: { thinkingBudget: 0 } },
+            generationConfig: thinking
+              ? { temperature: 0.2, thinkingConfig: { thinkingBudget: 0 } }
+              : { temperature: 0.2 },
           }),
-        },
-      );
-      if (!r.ok) return json({ error: 'gemini ' + r.status }, 502);
+        });
+      let r = null;
+      for (const model of goodModel ? [goodModel, ...MODELS.filter((m) => m !== goodModel)] : MODELS) {
+        r = await ask(model, true);
+        if (r.status === 400) r = await ask(model, false);
+        if (r.ok) {
+          goodModel = model;
+          break;
+        }
+        if (r.status !== 404 && r.status !== 400) break;
+      }
+      if (!r || !r.ok) return json({ error: 'gemini ' + (r ? r.status : 0) }, 502);
       const j = await r.json();
       const text = j?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
       if (!text) return json({ error: 'empty' }, 502);
