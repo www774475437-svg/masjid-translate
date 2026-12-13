@@ -4,8 +4,12 @@ out/
 .flutter-plugins
 .flutter-plugins-dependencies
 pubspec.lock
-android/
-ios/
+/android/
+/ios/
 test/
 *.iml
 .idea/
+
+# لكن إضافة شاشة القفل تحتاج ملفاتها الخاصة بالآيفون
+!packages/masjid_live/ios/
+__pycache__/

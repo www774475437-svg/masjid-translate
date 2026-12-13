@@ -70,6 +70,7 @@ class AppSettings {
 
   /// إبقاء الشاشة مضيئة طوال المحاضرة.
   bool keepScreenOn;
+  bool lockScreen; // الجملة الحالية على شاشة القفل
 
   /// التعرّف على الآيات التي يقرؤها الخطيب وإظهار نصها وتفسيرها.
   bool quranDetect;
@@ -87,6 +88,7 @@ class AppSettings {
     this.theme = 'system',
     this.showSrcLive = false,
     this.keepScreenOn = true,
+    this.lockScreen = true,
     this.quranDetect = true,
   });
 
@@ -147,6 +149,7 @@ class AppSettings {
       theme: p.getString('theme') ?? 'system',
       showSrcLive: p.getBool('showSrcLive') ?? false,
       keepScreenOn: p.getBool('keepScreenOn') ?? true,
+      lockScreen: p.getBool('lockScreen') ?? true,
       quranDetect: p.getBool('quranDetect') ?? true,
     );
   }
@@ -167,6 +170,7 @@ class AppSettings {
     await p.setString('theme', theme);
     await p.setBool('showSrcLive', showSrcLive);
     await p.setBool('keepScreenOn', keepScreenOn);
+    await p.setBool('lockScreen', lockScreen);
     await p.setBool('quranDetect', quranDetect);
   }
 }

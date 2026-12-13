@@ -23,10 +23,12 @@ from ios_strings import write as write_strings  # noqa: E402
 
 d['CFBundleLocalizations'] = write_strings(ios / 'Runner')
 d['ITSAppUsesNonExemptEncryption'] = False
+d['NSSupportsLiveActivities'] = True  # الجملة الحالية على شاشة القفل
 d['UIBackgroundModes'] = ['audio']  # يستمر التسجيل والترجمة لو انطفأت الشاشة
 d['NSMicrophoneUsageDescription'] = 'يستمع التطبيق إلى المحاضر ليحوّل كلامه إلى نص ويترجمه، ويسجّل الصوت لتعيد سماعه.'
 d['NSSpeechRecognitionUsageDescription'] = 'يحوّل التطبيق كلام المحاضر إلى نص ليترجمه إلى العربية.'
-d['UISupportedInterfaceOrientations'] = ['UIInterfaceOrientationPortrait']
+d['NSLocationWhenInUseUsageDescription'] = 'يحفظ التطبيق مكان المحاضرة على الخريطة مع معلوماتها، إن طلبت ذلك.'
+d['UISupportedInterfaceOrientations'] = ['UIInterfaceOrientationPortrait', 'UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight']
 d.pop('UISupportedInterfaceOrientations~ipad', None)
 p.write_bytes(plistlib.dumps(d))
 

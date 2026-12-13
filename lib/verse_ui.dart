@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -51,14 +52,14 @@ class VerseBlock extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
-                Icon(Icons.menu_book_rounded, size: 17, color: acc),
+                Icon(CupertinoIcons.book, size: 17, color: acc),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(verseRef(lo, hi, arabicTarget),
                       style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: acc)),
                 ),
                 Text(t('tafsirBtn'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
-                Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                Icon(Directionality.of(context) == TextDirection.rtl ? CupertinoIcons.chevron_left : CupertinoIcons.chevron_right,
                     size: 18, color: cs.onSurfaceVariant),
               ]),
               const SizedBox(height: 6),
@@ -155,7 +156,7 @@ class _VerseSheetState extends State<_VerseSheet> {
                         textDirection: TextDirection.rtl,
                         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
                   ),
-                  IconButton(onPressed: _copy, tooltip: t('copy'), icon: const Icon(Icons.copy_rounded, size: 20)),
+                  IconButton(onPressed: _copy, tooltip: t('copy'), icon: const Icon(CupertinoIcons.doc_on_doc, size: 20)),
                 ]),
               ),
               Flexible(

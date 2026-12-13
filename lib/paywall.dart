@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -102,7 +103,7 @@ class _PaywallPageState extends State<PaywallPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Row(children: [
-              GlassCircle(Icons.close_rounded, size: 40, tip: t('close'), onTap: () => Navigator.of(context).pop()),
+              GlassCircle(CupertinoIcons.xmark, size: 40, tip: t('close'), onTap: () => Navigator.of(context).pop()),
               const Spacer(),
             ]),
           ),
@@ -174,7 +175,7 @@ class _PaywallPageState extends State<PaywallPage> {
                         HapticFeedback.selectionClick();
                         Navigator.of(context).pop('pro');
                       },
-                      icon: const Icon(Icons.timer_outlined, size: 20),
+                      icon: const Icon(CupertinoIcons.timer, size: 20),
                       label: Text(t('proTryFree', {'n': pro.freeLeftMin}),
                           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                       style: OutlinedButton.styleFrom(
@@ -272,10 +273,10 @@ class _Features extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const items = [
-      (Icons.hearing_rounded, 'proF1', 'proF1Sub', Color(0xFF2E6BE6)),
-      (Icons.menu_book_rounded, 'proF2', 'proF2Sub', Color(0xFFE0457B)),
-      (Icons.graphic_eq_rounded, 'proF3', 'proF3Sub', Color(0xFF7B61FF)),
-      (Icons.language_rounded, 'proF4', 'proF4Sub', Color(0xFFF08A24)),
+      (CupertinoIcons.ear, 'proF1', 'proF1Sub', Color(0xFF2E6BE6)),
+      (CupertinoIcons.book, 'proF2', 'proF2Sub', Color(0xFFE0457B)),
+      (CupertinoIcons.waveform, 'proF3', 'proF3Sub', Color(0xFF7B61FF)),
+      (CupertinoIcons.globe, 'proF4', 'proF4Sub', Color(0xFFF08A24)),
     ];
     final dark = isDark(context);
     final cs = Theme.of(context).colorScheme;
@@ -344,7 +345,7 @@ class _PlanCard extends StatelessWidget {
             width: 26,
             height: 26,
             decoration: const BoxDecoration(shape: BoxShape.circle, gradient: kAuraGradient),
-            child: const Icon(Icons.check_rounded, color: Colors.white, size: 18),
+            child: const Icon(CupertinoIcons.checkmark, color: Colors.white, size: 18),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -377,7 +378,7 @@ class _FreeChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(color: a.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(16)),
       child: Row(children: [
-        Icon(Icons.card_giftcard_rounded, color: a, size: 20),
+        Icon(CupertinoIcons.gift_fill, color: a, size: 20),
         const SizedBox(width: 10),
         Expanded(
           child: Text(t('proFreeLeft', {'n': minutes}),
@@ -464,7 +465,7 @@ class _TrialPillState extends State<_TrialPill> with SingleTickerProviderStateMi
               border: Border.all(color: const Color(0xFF16A34A).withValues(alpha: 0.35)),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.card_giftcard_rounded, size: 18, color: Color(0xFF15803D)),
+              const Icon(CupertinoIcons.gift_fill, size: 18, color: Color(0xFF15803D)),
               const SizedBox(width: 6),
               Text(t('trialPill', {'n': widget.days}),
                   style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF15803D))),

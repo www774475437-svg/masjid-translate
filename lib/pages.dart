@@ -3,16 +3,23 @@ import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import 'bigscreen.dart';
+import 'broadcast.dart';
+import 'developer.dart';
 import 'demo.dart';
 import 'glow.dart';
 import 'i18n.dart';
 import 'kit.dart';
+import 'lecture_extras.dart';
+import 'lockscreen.dart';
 import 'live_controller.dart';
 import 'models.dart';
 import 'paywall.dart';
@@ -22,7 +29,7 @@ import 'verse_ui.dart';
 import 'settings.dart';
 import 'translator.dart';
 
-const kAppVersion = '1.4.0';
+const kAppVersion = '1.5.0';
 
 /// المحاضرات المحفوظة، أو محاضرات العرض عند التصوير.
 Future<List<Session>> loadSessions(AppSettings st) async =>
@@ -118,9 +125,9 @@ class _RootShellState extends State<RootShell> {
         selected: _tab,
         onTap: _go,
         items: [
-          (Icons.translate_rounded, t('tabTranslate')),
-          (Icons.history_rounded, t('tabHistory')),
-          (Icons.settings_rounded, t('tabSettings')),
+          (CupertinoIcons.bubble_left_bubble_right_fill, t('tabTranslate')),
+          (CupertinoIcons.clock_fill, t('tabHistory')),
+          (CupertinoIcons.gear_alt_fill, t('tabSettings')),
         ],
       ),
     );
@@ -187,12 +194,10 @@ class _StartTabState extends State<StartTab> {
     final st = widget.settings;
     final cs = Theme.of(context).colorScheme;
     final muted = cs.onSurfaceVariant;
-    return SafeArea(
-      bottom: false,
-      child: RefreshIndicator(
+    return LargeTitleList(
+        title: t('appName'),
         onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.only(bottom: 130), children: [
-          BigTitle(t('appName')),
+        children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(22, 0, 22, 8),
             child: Text(t('tagline'),
@@ -221,7 +226,7 @@ class _StartTabState extends State<StartTab> {
                 const SizedBox(height: 22),
                 SizedBox(
                   width: double.infinity,
-                  child: SoftButton(label: t('start'), icon: Icons.mic_rounded, height: 58, onTap: widget.onStart),
+                  child: SoftButton(label: t('start'), icon: CupertinoIcons.mic_fill, height: 58, onTap: widget.onStart),
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -236,7 +241,7 @@ class _StartTabState extends State<StartTab> {
           if (_last != null)
             GroupCard(title: t('lastLecture'), children: [
               GroupTile(
-                icon: _last!.hasAudio ? Icons.graphic_eq_rounded : Icons.subject_rounded,
+                icon: _last!.hasAudio ? CupertinoIcons.waveform : CupertinoIcons.text_alignright,
                 title: _last!.title,
                 subtitle: '${fmtDuration(_last!.durationMs)} • ${t('sentences', {'n': _last!.segments.length})}',
                 onTap: () async {
@@ -245,16 +250,14 @@ class _StartTabState extends State<StartTab> {
                   _load();
                 },
               ),
-              GroupTile(icon: Icons.history_rounded, title: t('allLectures'), onTap: widget.onOpenHistory),
+              GroupTile(icon: CupertinoIcons.clock_fill, color: IosColors.indigo, title: t('allLectures'), onTap: widget.onOpenHistory),
             ]),
           GroupCard(title: t('tips'), children: [
-            GroupTile(icon: Icons.volume_up_rounded, title: t('tipNear'), subtitle: t('tipNearSub')),
-            GroupTile(icon: Icons.wifi_rounded, title: t('tipNet'), subtitle: t('tipNetSub')),
-            GroupTile(icon: Icons.light_mode_rounded, title: t('tipScreen'), subtitle: t('tipScreenSub')),
+            GroupTile(icon: CupertinoIcons.speaker_2_fill, color: IosColors.orange, title: t('tipNear'), subtitle: t('tipNearSub')),
+            GroupTile(icon: CupertinoIcons.wifi, color: IosColors.blue, title: t('tipNet'), subtitle: t('tipNetSub')),
+            GroupTile(icon: CupertinoIcons.sun_max_fill, color: IosColors.yellow, title: t('tipScreen'), subtitle: t('tipScreenSub')),
           ]),
-        ]),
-      ),
-    );
+        ]);
   }
 }
 
@@ -313,7 +316,7 @@ class LangPair extends StatelessWidget {
                             style: TextStyle(fontWeight: FontWeight.w800, fontSize: compact ? 13.5 : 15)),
                       ),
                       const SizedBox(width: 2),
-                      Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: tone),
+                      Icon(CupertinoIcons.chevron_down, size: 18, color: tone),
                     ]),
                   ]),
                 ),
@@ -329,7 +332,7 @@ class LangPair extends StatelessWidget {
         chip(settings.lang, true),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: GlassCircle(Icons.swap_horiz_rounded, size: compact ? 34 : 40, color: tone, tip: t('swapLangs'), onTap: () async {
+          child: GlassCircle(CupertinoIcons.arrow_right_arrow_left, size: compact ? 34 : 40, color: tone, tip: t('swapLangs'), onTap: () async {
             settings.swap();
             await settings.save();
             onChanged();
@@ -392,7 +395,7 @@ class _LangSheetState extends State<_LangSheet> {
                     onChanged: (v) => setState(() => _q = v),
                     decoration: InputDecoration(
                       hintText: t('searchLang'),
-                      prefixIcon: const Icon(Icons.search_rounded),
+                      prefixIcon: const Icon(CupertinoIcons.search),
                       filled: true,
                       fillColor: cs.surface,
                       contentPadding: EdgeInsets.zero,
@@ -425,7 +428,7 @@ class _LangSheetState extends State<_LangSheet> {
                         ),
                         title: Text(langLabel(l), style: TextStyle(fontWeight: on ? FontWeight.w900 : FontWeight.w700)),
                         subtitle: Text(I18n.ui == 'ar' ? l.native : l.nameAr, style: const TextStyle(fontSize: 12.5)),
-                        trailing: on ? Icon(Icons.check_circle_rounded, color: accentOf(context)) : null,
+                        trailing: on ? Icon(CupertinoIcons.check_mark_circled_solid, color: accentOf(context)) : null,
                       );
                     },
                   ),
@@ -450,6 +453,8 @@ class LivePage extends StatefulWidget {
 
 class _LivePageState extends State<LivePage> {
   late final LiveController _c = LiveController(widget.settings);
+  late final Broadcaster _b = Broadcaster(_c, widget.settings);
+  late final LockScreenText _lock = LockScreenText(_c, widget.settings);
   final _scroll = ScrollController();
   bool _preparing = true;
   bool _follow = true; // ينزل تلقائيًا مع الجديد ما لم يصعد المستخدم
@@ -494,10 +499,13 @@ class _LivePageState extends State<LivePage> {
     if (!mounted) return;
     setState(() => _preparing = false);
     await _c.start();
+    if (!isDemo) _lock.start();
   }
 
   Future<void> _finish() async {
     HapticFeedback.mediumImpact();
+    await _b.stop();
+    await _lock.stop();
     final s = await _c.stop();
     if (mounted) Navigator.of(context).pop(s);
   }
@@ -529,6 +537,8 @@ class _LivePageState extends State<LivePage> {
   @override
   void dispose() {
     _c.removeListener(_onChange);
+    _b.dispose();
+    _lock.stop();
     if (_c.running) _c.stop();
     _c.dispose();
     _scroll.dispose();
@@ -645,7 +655,14 @@ class _LivePageState extends State<LivePage> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
                 child: Row(children: [
-                  GlassCircle(Icons.close_rounded, tip: t('finish'), onTap: _confirmLeave),
+                  GlassCircle(CupertinoIcons.xmark, size: 40, tip: t('finish'), onTap: _confirmLeave),
+                  const SizedBox(width: 8),
+                  BroadcastButton(b: _b),
+                  const SizedBox(width: 8),
+                  GlassCircle(CupertinoIcons.tv, size: 40, tip: t('bigScreen'), onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(
+                        fullscreenDialog: true, builder: (_) => BigScreenPage(c: _c, settings: st)));
+                  }),
                   const Spacer(),
                   Column(mainAxisSize: MainAxisSize.min, children: [
                     _LiveStatus(c: _c, preparing: _preparing),
@@ -678,7 +695,7 @@ class _LivePageState extends State<LivePage> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          const Icon(Icons.arrow_downward_rounded, size: 18),
+                          const Icon(CupertinoIcons.arrow_down, size: 18),
                           const SizedBox(width: 6),
                           Text(t('latest'), style: TextStyle(fontWeight: FontWeight.w800)),
                         ]),
@@ -716,7 +733,7 @@ class _LivePageState extends State<LivePage> {
                     child: SoftButton(
                       soft: true,
                       label: _c.paused ? t('resume') : t('pause'),
-                      icon: _c.paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                      icon: _c.paused ? CupertinoIcons.play_fill : CupertinoIcons.pause_fill,
                       onTap: _c.running ? _c.togglePause : null,
                     ),
                   ),
@@ -724,7 +741,7 @@ class _LivePageState extends State<LivePage> {
                   Expanded(
                     child: SoftButton(
                       label: t('finishSave'),
-                      icon: Icons.stop_rounded,
+                      icon: CupertinoIcons.stop_fill,
                       color: const Color(0xFFB3261E),
                       onTap: _c.running ? _finish : null,
                     ),
@@ -972,7 +989,7 @@ class _ListeningEmptyState extends State<_ListeningEmpty> {
             height: 190,
             child: Stack(alignment: Alignment.center, children: [
               VoiceOrb(size: 190, level: widget.level, active: !widget.paused && !widget.preparing),
-              if (widget.paused) const Icon(Icons.pause_rounded, color: Colors.white, size: 44),
+              if (widget.paused) const Icon(CupertinoIcons.pause_fill, color: Colors.white, size: 44),
             ]),
           ),
           const SizedBox(height: 18),
@@ -1082,46 +1099,42 @@ class _HistoryTabState extends State<HistoryTab> {
   @override
   Widget build(BuildContext context) {
     final q = _q.trim().toLowerCase();
+    bool has(String x) => x.toLowerCase().contains(q);
+    // المحاضرات التي يطابق عنوانها أو معلوماتها (الشيخ، المسجد، المكان، الملاحظات)
     final shown = q.isEmpty
         ? _all
         : _all
-            .where((s) =>
-                s.title.toLowerCase().contains(q) ||
-                s.segments.any((e) => e.ar.contains(_q.trim()) || e.src.toLowerCase().contains(q)))
+            .where((s) => has(s.title) || has(s.sheikh) || has(s.mosque) || has(s.place) || has(s.notes) || has(s.summary))
             .toList();
+    // والجمل المطابقة من داخل كل المحاضرات
+    final hits = <(Session, int)>[];
+    if (q.length >= 2) {
+      for (final s in _all) {
+        for (var i = 0; i < s.segments.length && hits.length < 80; i++) {
+          final e = s.segments[i];
+          if (has(e.ar) || has(e.src)) hits.add((s, i));
+        }
+      }
+    }
     final groups = <String, List<Session>>{};
     for (final s in shown) {
       groups.putIfAbsent(_group(s.created), () => []).add(s);
     }
     final cs = Theme.of(context).colorScheme;
-    return SafeArea(
-      bottom: false,
-      child: RefreshIndicator(
+    return LargeTitleList(
+        title: t('tabHistory'),
         onRefresh: reload,
-        child: ListView(padding: const EdgeInsets.only(bottom: 130), children: [
-          BigTitle(t('tabHistory'),
-              trailing: _all.isEmpty
-                  ? null
-                  : Text(t('lectures', {'n': _all.length}), style: TextStyle(color: cs.onSurfaceVariant, fontWeight: FontWeight.w700))),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-            child: TextField(
-              onChanged: (v) => setState(() => _q = v),
-              decoration: InputDecoration(
-                hintText: t('searchHistory'),
-                prefixIcon: const Icon(Icons.search_rounded),
-                filled: true,
-                fillColor: isDark(context) ? Colors.white.withValues(alpha: 0.08) : const Color(0x14000000),
-                contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-              ),
-            ),
-          ),
+        trailing: _all.isEmpty
+            ? null
+            : Text(t('lectures', {'n': _all.length}),
+                style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700)),
+        children: [
+          IosSearchField(hint: t('searchHistory'), onChanged: (v) => setState(() => _q = v)),
           if (_loaded && _all.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(32, 70, 32, 0),
               child: Column(children: [
-                Icon(Icons.history_rounded, size: 64, color: cs.outline),
+                Icon(CupertinoIcons.clock_fill, size: 64, color: cs.outline),
                 const SizedBox(height: 14),
                 Text(t('noLectures'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
@@ -1129,18 +1142,37 @@ class _HistoryTabState extends State<HistoryTab> {
                     textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.6)),
               ]),
             )
-          else if (shown.isEmpty && q.isNotEmpty)
+          else if (shown.isEmpty && hits.isEmpty && q.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 50),
               child: Center(child: Text(t('noResults', {'q': _q.trim()}), style: TextStyle(color: cs.onSurfaceVariant))),
             ),
+          if (hits.isNotEmpty)
+            GroupCard(title: t('sentenceHits', {'n': hits.length}), children: [
+              for (final (hs, hi) in hits)
+                _HitTile(
+                  session: hs,
+                  index: hi,
+                  query: _q.trim(),
+                  onTap: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => SessionPage(session: hs, settings: widget.settings, jumpTo: hi)));
+                    reload();
+                  },
+                ),
+            ]),
           for (final e in groups.entries)
             GroupCard(title: e.key, children: [
               for (final s in e.value)
                 GroupTile(
-                  icon: s.hasAudio ? Icons.graphic_eq_rounded : Icons.subject_rounded,
+                  icon: s.hasAudio ? CupertinoIcons.waveform : CupertinoIcons.text_alignright,
                   title: s.title,
-                  subtitle: '${fmtDate(s.created)}  •  ${fmtDuration(s.durationMs)}  •  ${t('sentences', {'n': s.segments.length})}',
+                  subtitle: [
+                    if (s.sheikh.isNotEmpty) s.sheikh,
+                    if (s.mosque.isNotEmpty) s.mosque,
+                    fmtDate(s.created),
+                    fmtDuration(s.durationMs),
+                  ].join('  •  '),
                   onTap: () async {
                     await Navigator.of(context)
                         .push(MaterialPageRoute(builder: (_) => SessionPage(session: s, settings: widget.settings)));
@@ -1148,6 +1180,60 @@ class _HistoryTabState extends State<HistoryTab> {
                   },
                 ),
             ]),
+        ]);
+  }
+}
+
+/// جملة وُجدت في البحث: نصها مع إبراز الكلمة، واسم المحاضرة وتاريخها.
+class _HitTile extends StatelessWidget {
+  final Session session;
+  final int index;
+  final String query;
+  final VoidCallback onTap;
+  const _HitTile({required this.session, required this.index, required this.query, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final e = session.segments[index];
+    final text = e.ar.toLowerCase().contains(query.toLowerCase()) || e.src.isEmpty ? e.ar : e.src;
+    final rtl = RegExp(r'[\u0600-\u06FF]').hasMatch(text);
+    final lo = text.toLowerCase().indexOf(query.toLowerCase());
+    final acc = accentOf(context);
+    final base = TextStyle(fontSize: 14.5, height: 1.55, fontWeight: FontWeight.w600, color: cs.onSurface);
+    return InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const IconSquare(CupertinoIcons.text_quote, color: IosColors.indigo),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text.rich(
+                lo < 0
+                    ? TextSpan(text: text)
+                    : TextSpan(children: [
+                        TextSpan(text: text.substring(0, lo)),
+                        TextSpan(
+                            text: text.substring(lo, lo + query.length),
+                            style: TextStyle(color: acc, fontWeight: FontWeight.w800, backgroundColor: acc.withValues(alpha: 0.12))),
+                        TextSpan(text: text.substring(lo + query.length)),
+                      ]),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+                style: base,
+              ),
+              const SizedBox(height: 4),
+              Text('${session.title}  •  ${fmtDate(session.created)}${session.sheikh.isNotEmpty ? '  •  ${session.sheikh}' : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+            ]),
+          ),
         ]),
       ),
     );
@@ -1159,7 +1245,8 @@ class _HistoryTabState extends State<HistoryTab> {
 class SessionPage extends StatefulWidget {
   final Session session;
   final AppSettings settings;
-  const SessionPage({super.key, required this.session, required this.settings});
+  final int? jumpTo; // رقم الجملة التي نصل إليها من البحث
+  const SessionPage({super.key, required this.session, required this.settings, this.jumpTo});
   @override
   State<SessionPage> createState() => _SessionPageState();
 }
@@ -1176,11 +1263,41 @@ class _SessionPageState extends State<SessionPage> {
   String get srcName => langLabel(srcLang);
   File? _audio;
 
+  final _scroll = ScrollController();
+  final _jumpKey = GlobalKey();
+  int? _glow;
+
   @override
   void initState() {
     super.initState();
     _initAudio();
     _initQuran();
+    if (widget.jumpTo != null) {
+      _glow = widget.jumpTo;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _jump());
+      Future.delayed(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _glow = null);
+      });
+    }
+  }
+
+  /// من نتائج البحث: ننزل إلى الجملة ونُبرزها قليلًا
+  Future<void> _jump() async {
+    for (var tries = 0; tries < 6; tries++) {
+      final ctx = _jumpKey.currentContext;
+      if (ctx != null) {
+        await Scrollable.ensureVisible(ctx, alignment: 0.3, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+        return;
+      }
+      if (!_scroll.hasClients) {
+        await Future.delayed(const Duration(milliseconds: 60));
+        continue;
+      }
+      // الجملة لم تُبنَ بعد: نقترب منها بالتقدير ثم نحاول ثانية
+      final est = (widget.jumpTo! * 150.0).clamp(0.0, _scroll.position.maxScrollExtent);
+      _scroll.jumpTo(est);
+      await Future.delayed(const Duration(milliseconds: 60));
+    }
   }
 
   /// يحمّل القرآن، ويتعرّف على الآيات في المحاضرات القديمة التي سُجّلت قبل هذه الميزة.
@@ -1228,6 +1345,7 @@ class _SessionPageState extends State<SessionPage> {
   @override
   void dispose() {
     _player.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -1324,6 +1442,21 @@ class _SessionPageState extends State<SessionPage> {
     await Share.shareXFiles([XFile(f.path, mimeType: 'text/plain')], subject: s.title);
   }
 
+  Future<void> _sharePdf() async {
+    toast(context, t('preparingPdf'));
+    try {
+      final f = await lecturePdf(s);
+      await Share.shareXFiles([XFile(f.path, mimeType: 'application/pdf')], subject: s.title);
+    } catch (_) {
+      if (mounted) toast(context, t('pdfFailed'));
+    }
+  }
+
+  Future<void> _editInfo() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => LectureInfoPage(session: s)));
+    if (mounted) setState(() {});
+  }
+
   Future<void> _shareAudio() async {
     final a = _audio;
     if (a == null) return;
@@ -1337,11 +1470,11 @@ class _SessionPageState extends State<SessionPage> {
     HapticFeedback.mediumImpact();
     final e = s.segments[i];
     final v = await showGlassActions(context, items: [
-      GlassAction('copy', Icons.copy_rounded, t('copySentence')),
-      GlassAction('share', Icons.ios_share_rounded, t('shareSentence')),
-      GlassAction('mark', e.marked ? Icons.bookmark_remove_rounded : Icons.bookmark_add_rounded, e.marked ? t('unmark') : t('mark')),
-      GlassAction('edit', Icons.edit_rounded, t('editTranslation')),
-      GlassAction('del', Icons.delete_outline_rounded, t('deleteSentence'), danger: true),
+      GlassAction('copy', CupertinoIcons.doc_on_doc, t('copySentence')),
+      GlassAction('share', CupertinoIcons.square_arrow_up, t('shareSentence')),
+      GlassAction('mark', e.marked ? CupertinoIcons.bookmark_fill : CupertinoIcons.bookmark, e.marked ? t('unmark') : t('mark')),
+      GlassAction('edit', CupertinoIcons.pencil, t('editTranslation')),
+      GlassAction('del', CupertinoIcons.trash, t('deleteSentence'), danger: true),
     ]);
     final both = '${e.ar}\n${e.src}';
     switch (v) {
@@ -1409,14 +1542,16 @@ class _SessionPageState extends State<SessionPage> {
 
   void _menu() async {
     final v = await showGlassActions(context, title: s.title, items: [
-      GlassAction('share', Icons.ios_share_rounded, t('shareText')),
-      GlassAction('file', Icons.description_rounded, t('shareFile')),
-      if (_audio != null) GlassAction('audio', Icons.audio_file_rounded, t('shareAudio')),
-      GlassAction('copy0', Icons.copy_rounded, t('copyBoth')),
-      GlassAction('copy1', Icons.copy_rounded, t('copyTranslation', {'lang': langLabel(tgtLang)})),
-      GlassAction('copy2', Icons.copy_rounded, t('copyOriginal', {'lang': langLabel(srcLang)})),
-      GlassAction('rename', Icons.edit_rounded, t('rename')),
-      GlassAction('delete', Icons.delete_outline_rounded, t('deleteLecture'), danger: true),
+      GlassAction('share', CupertinoIcons.square_arrow_up, t('shareText')),
+      GlassAction('pdf', CupertinoIcons.doc_richtext, t('sharePdf')),
+      GlassAction('file', CupertinoIcons.doc_text_fill, t('shareFile')),
+      if (_audio != null) GlassAction('audio', CupertinoIcons.waveform_circle_fill, t('shareAudio')),
+      GlassAction('copy0', CupertinoIcons.doc_on_doc, t('copyBoth')),
+      GlassAction('copy1', CupertinoIcons.doc_on_doc, t('copyTranslation', {'lang': langLabel(tgtLang)})),
+      GlassAction('copy2', CupertinoIcons.doc_on_doc, t('copyOriginal', {'lang': langLabel(srcLang)})),
+      GlassAction('rename', CupertinoIcons.pencil, t('rename')),
+      GlassAction('info', CupertinoIcons.info_circle, t('lectureInfo')),
+      GlassAction('delete', CupertinoIcons.trash, t('deleteLecture'), danger: true),
     ]);
     switch (v) {
       case 'share':
@@ -1433,6 +1568,10 @@ class _SessionPageState extends State<SessionPage> {
         _copy(2);
       case 'rename':
         await _rename();
+      case 'info':
+        await _editInfo();
+      case 'pdf':
+        await _sharePdf();
       case 'delete':
         await _delete();
     }
@@ -1446,9 +1585,9 @@ class _SessionPageState extends State<SessionPage> {
     return KitPage(
       title: s.title,
       actions: [
-        GlassCircle(Icons.ios_share_rounded, size: 38, tip: t('share'), onTap: () => Share.share(_text(_view), subject: s.title)),
+        GlassCircle(CupertinoIcons.square_arrow_up, size: 38, tip: t('share'), onTap: () => Share.share(_text(_view), subject: s.title)),
         const SizedBox(width: 8),
-        GlassCircle(Icons.more_horiz_rounded, size: 38, tip: t('more'), onTap: _menu),
+        GlassCircle(CupertinoIcons.ellipsis, size: 38, tip: t('more'), onTap: _menu),
       ],
       body: Column(children: [
         Padding(
@@ -1462,7 +1601,7 @@ class _SessionPageState extends State<SessionPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(22, 0, 22, 6),
           child: Row(children: [
-            Icon(Icons.schedule_rounded, size: 15, color: cs.onSurfaceVariant),
+            Icon(CupertinoIcons.clock, size: 15, color: cs.onSurfaceVariant),
             const SizedBox(width: 4),
             Text('${fmtDate(s.created)}  •  ${fmtDuration(s.durationMs)}  •  ${t('sentences', {'n': s.segments.length})}',
                 style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
@@ -1481,14 +1620,20 @@ class _SessionPageState extends State<SessionPage> {
                       textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.6)),
                 ))
               : ListView.builder(
+                  controller: _scroll,
                   padding: EdgeInsets.fromLTRB(16, 4, 16, _audioReady ? 120 : 40),
-                  itemCount: shown.length,
-                  itemBuilder: (_, k) {
+                  itemCount: shown.length + 1,
+                  itemBuilder: (_, k0) {
+                    if (k0 == 0) {
+                      return _view == 3 ? const SizedBox.shrink() : LectureHeader(session: s, onChanged: () => setState(() {}));
+                    }
+                    final k = k0 - 1;
                     final i = shown[k];
                     final e = s.segments[i];
                     final view = _view == 3 ? 0 : _view;
                     final on = _playing == i;
                     return GestureDetector(
+                      key: i == widget.jumpTo ? _jumpKey : null,
                       onTap: _audioReady ? () => _seek(i) : null,
                       onLongPress: () => _sentenceMenu(i),
                       child: AnimatedContainer(
@@ -1498,7 +1643,7 @@ class _SessionPageState extends State<SessionPage> {
                         decoration: BoxDecoration(
                           color: cs.surface,
                           borderRadius: BorderRadius.circular(20),
-                          border: on ? Border.all(color: accentOf(context).withValues(alpha: 0.6), width: 1.4) : null,
+                          border: on || _glow == i ? Border.all(color: accentOf(context).withValues(alpha: 0.6), width: 1.4) : null,
                         ),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           Row(children: [
@@ -1512,11 +1657,11 @@ class _SessionPageState extends State<SessionPage> {
                             ),
                             if (e.marked) ...[
                               const SizedBox(width: 8),
-                              Icon(Icons.bookmark_rounded, size: 18, color: accentOf(context)),
+                              Icon(CupertinoIcons.bookmark_fill, size: 18, color: accentOf(context)),
                             ],
                             const Spacer(),
                             if (_audioReady)
-                              Icon(on ? Icons.graphic_eq_rounded : Icons.play_circle_outline_rounded,
+                              Icon(on ? CupertinoIcons.waveform : CupertinoIcons.play_circle,
                                   size: 18, color: on ? accentOf(context) : cs.outline),
                           ]),
                           const SizedBox(height: 8),
@@ -1585,13 +1730,13 @@ class _PlayerBar extends StatelessWidget {
                   stream: player.playingStream,
                   builder: (_, p) => IconButton(
                     iconSize: 34,
-                    icon: Icon(p.data == true ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded,
+                    icon: Icon(p.data == true ? CupertinoIcons.pause_circle_fill : CupertinoIcons.play_circle_fill,
                         color: accentOf(context)),
                     onPressed: () => p.data == true ? player.pause() : player.play(),
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.replay_10_rounded),
+                  icon: const Icon(CupertinoIcons.gobackward_10),
                   onPressed: () => player.seek(Duration(milliseconds: math.max(0, pos.inMilliseconds - 10000))),
                 ),
                 Expanded(
@@ -1662,10 +1807,10 @@ class _SettingsTabState extends State<SettingsTab> {
                   child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 10), children: [
                     for (final c in codes)
                       ListTile(
-                        leading: IconSquare(c == 'auto' ? Icons.phone_iphone_rounded : Icons.translate_rounded),
+                        leading: IconSquare(c == 'auto' ? CupertinoIcons.device_phone_portrait : CupertinoIcons.bubble_left_bubble_right_fill),
                         title: Text(c == 'auto' ? t('auto') : langOf(c).native,
                             style: const TextStyle(fontWeight: FontWeight.w700)),
-                        trailing: st.uiLang == c ? Icon(Icons.check_circle_rounded, color: accentOf(ctx)) : null,
+                        trailing: st.uiLang == c ? Icon(CupertinoIcons.check_mark_circled_solid, color: accentOf(ctx)) : null,
                         onTap: () => Navigator.pop(ctx, c),
                       ),
                   ]),
@@ -1702,10 +1847,7 @@ class _SettingsTabState extends State<SettingsTab> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return SafeArea(
-      bottom: false,
-      child: ListView(padding: const EdgeInsets.only(bottom: 130), children: [
-        BigTitle(t('tabSettings')),
+    return LargeTitleList(title: t('tabSettings'), children: [
         _ProCard(onChanged: () {
           widget.onChanged();
           setState(() {});
@@ -1724,7 +1866,7 @@ class _SettingsTabState extends State<SettingsTab> {
             Builder(builder: (_) {
               final (a, b) = I18n.defaultPair();
               return GroupTile(
-                icon: Icons.restart_alt_rounded,
+                icon: CupertinoIcons.arrow_counterclockwise, color: IosColors.gray,
                 title: t('resetLangs', {'pair': '${langLabel(langOf(a))} ${I18n.rtl ? '←' : '→'} ${langLabel(langOf(b))}'}),
                 onTap: () {
                   st.sourceLang = a;
@@ -1734,7 +1876,7 @@ class _SettingsTabState extends State<SettingsTab> {
               );
             }),
             GroupTile(
-              icon: Icons.language_rounded,
+              icon: CupertinoIcons.globe, color: IosColors.blue,
               title: t('appLanguage'),
               subtitle: st.uiLang == 'auto' ? t('auto') : langLabel(langOf(st.uiLang)),
               onTap: _chooseUiLang,
@@ -1746,7 +1888,7 @@ class _SettingsTabState extends State<SettingsTab> {
           footer: t('recordFooter'),
           children: [
             GroupTile(
-              icon: Icons.mic_rounded,
+              icon: CupertinoIcons.mic_fill, color: IosColors.red,
               title: t('recordAudio'),
               trailing: Switch(
                 value: st.recordAudio,
@@ -1763,13 +1905,13 @@ class _SettingsTabState extends State<SettingsTab> {
           footer: t('enginesFooter'),
           children: [
             GroupTile(
-              icon: Icons.graphic_eq_rounded,
+              icon: CupertinoIcons.waveform, color: IosColors.pink,
               title: t('speechRecognition'),
               subtitle: st.engine == 'deepgram' && st.lang.deepgramCode != null ? 'Deepgram' : (st.engine == 'deepgram' && st.lang.deepgramCode == null ? t('phoneEngineNoDg', {'lang': langLabel(st.lang)}) : t('phoneEngine')),
               onTap: () => _open(EnginePage(settings: st)),
             ),
             GroupTile(
-              icon: Icons.g_translate_rounded,
+              icon: CupertinoIcons.globe, color: IosColors.blue,
               title: t('translation'),
               subtitle: st.trEngine == 'gemini' ? 'Gemini' : t('deviceTranslate'),
               onTap: () => _open(TranslationPage(settings: st)),
@@ -1781,7 +1923,7 @@ class _SettingsTabState extends State<SettingsTab> {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
-                const IconSquare(Icons.contrast_rounded),
+                const IconSquare(CupertinoIcons.circle_lefthalf_fill, color: IosColors.indigo),
                 const SizedBox(width: 14),
                 Text(t('appearance'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
               ]),
@@ -1800,7 +1942,7 @@ class _SettingsTabState extends State<SettingsTab> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
-                const IconSquare(Icons.format_size_rounded),
+                const IconSquare(CupertinoIcons.textformat_size, color: IosColors.blue),
                 const SizedBox(width: 14),
                 Expanded(child: Text(t('fontSize'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5))),
                 Text('${st.fontSize.round()}', style: TextStyle(fontWeight: FontWeight.w800, color: accentOf(context))),
@@ -1825,7 +1967,7 @@ class _SettingsTabState extends State<SettingsTab> {
             ]),
           ),
           GroupTile(
-            icon: Icons.subtitles_rounded,
+            icon: CupertinoIcons.captions_bubble_fill, color: IosColors.teal,
             title: t('showOriginal'),
             subtitle: t('showOriginalSub'),
             trailing: Switch(
@@ -1837,7 +1979,7 @@ class _SettingsTabState extends State<SettingsTab> {
             ),
           ),
           GroupTile(
-            icon: Icons.menu_book_rounded,
+            icon: CupertinoIcons.book, color: IosColors.green,
             title: t('quranDetect'),
             subtitle: t('quranDetectSub'),
             trailing: Switch(
@@ -1849,7 +1991,19 @@ class _SettingsTabState extends State<SettingsTab> {
             ),
           ),
           GroupTile(
-            icon: Icons.light_mode_rounded,
+            icon: CupertinoIcons.lock_fill, color: IosColors.indigo,
+            title: t('lockScreen'),
+            subtitle: t('lockScreenSub'),
+            trailing: Switch(
+              value: st.lockScreen,
+              onChanged: (v) {
+                st.lockScreen = v;
+                _save();
+              },
+            ),
+          ),
+          GroupTile(
+            icon: CupertinoIcons.sun_max_fill, color: IosColors.yellow,
             title: t('keepScreen'),
             subtitle: t('keepScreenSub'),
             trailing: Switch(
@@ -1862,10 +2016,9 @@ class _SettingsTabState extends State<SettingsTab> {
           ),
         ]),
         GroupCard(title: t('data'), footer: t('dataFooter'), children: [
-          GroupTile(icon: Icons.folder_rounded, title: t('savedLectures'), subtitle: t('lectures', {'n': _count})),
+          GroupTile(icon: CupertinoIcons.folder_fill, color: IosColors.teal, title: t('savedLectures'), subtitle: t('lectures', {'n': _count})),
           GroupTile(
-            icon: Icons.delete_sweep_rounded,
-            color: const Color(0xFFB3261E),
+            icon: CupertinoIcons.trash_fill, color: IosColors.red,
             title: t('deleteAll'),
             onTap: _count == 0
                 ? null
@@ -1886,30 +2039,45 @@ class _SettingsTabState extends State<SettingsTab> {
         ]),
         GroupCard(title: t('about'), footer: t('aboutBody'), children: [
           GroupTile(
-            icon: Icons.send_rounded,
+            icon: CupertinoIcons.paperplane_fill, color: IosColors.blue,
             title: t('contactDev'),
             subtitle: '@alhsaar4',
-            onTap: () => Share.share('https://t.me/alhsaar4'),
+            onTap: () => launchUrl(Uri.parse('https://t.me/alhsaar4'), mode: LaunchMode.externalApplication),
           ),
           GroupTile(
-            icon: Icons.shield_outlined,
+            icon: CupertinoIcons.shield_lefthalf_fill, color: IosColors.gray,
             title: t('privacy'),
             subtitle: 'www774475437-svg.github.io/masjid-translate/privacy.html',
-            onTap: () {
-              Clipboard.setData(const ClipboardData(text: 'https://www774475437-svg.github.io/masjid-translate/privacy.html'));
-              toast(context, t('copied'));
-            },
+            onTap: () => launchUrl(Uri.parse('https://www774475437-svg.github.io/masjid-translate/privacy.html')),
           ),
         ]),
         const SizedBox(height: 18),
-        Center(
-          child: Text(t('version', {'v': kAppVersion}),
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+        // سبع ضغطات على رقم النسخة تفتح خانة المطوّر
+        GestureDetector(
+          onTap: _versionTap,
+          behavior: HitTestBehavior.opaque,
+          child: Column(children: [
+            Center(
+              child: Text(t('version', {'v': kAppVersion}),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+            ),
+            const SizedBox(height: 4),
+            Center(child: Text('أبو عبد الرحمن الأثري', style: TextStyle(fontSize: 11.5, color: cs.outline))),
+          ]),
         ),
-        const SizedBox(height: 4),
-        Center(child: Text('أبو عبد الرحمن الأثري', style: TextStyle(fontSize: 11.5, color: cs.outline))),
-      ]),
-    );
+      ]);
+  }
+
+  int _taps = 0;
+  DateTime _lastTap = DateTime(2000);
+  void _versionTap() {
+    final now = DateTime.now();
+    _taps = now.difference(_lastTap).inMilliseconds < 700 ? _taps + 1 : 1;
+    _lastTap = now;
+    if (_taps >= 7) {
+      _taps = 0;
+      openDeveloper(context);
+    }
   }
 }
 
@@ -1937,7 +2105,7 @@ class _EnginePageState extends State<EnginePage> {
         icon: icon,
         title: title,
         subtitle: sub,
-        trailing: st.engine == value ? Icon(Icons.check_circle_rounded, color: accentOf(context)) : const SizedBox(width: 24),
+        trailing: st.engine == value ? Icon(CupertinoIcons.check_mark_circled_solid, color: accentOf(context)) : const SizedBox(width: 24),
         onTap: () async {
           if (value == 'deepgram' && _key.text.trim().isEmpty && !await askPro(context)) return;
           setState(() => st.engine = value);
@@ -1949,8 +2117,8 @@ class _EnginePageState extends State<EnginePage> {
         title: t('speechRecognition'),
         body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
           GroupCard(title: t('engineSection'), children: [
-            _choice('device', Icons.phone_iphone_rounded, t('phoneEngine'), t('phoneEngineSub')),
-            _choice('deepgram', Icons.graphic_eq_rounded, 'Deepgram', t('deepgramSub')),
+            _choice('device', CupertinoIcons.device_phone_portrait, t('phoneEngine'), t('phoneEngineSub')),
+            _choice('deepgram', CupertinoIcons.waveform, 'Deepgram', t('deepgramSub')),
           ]),
           if (st.engine == 'deepgram')
             GroupCard(
@@ -1994,7 +2162,7 @@ class _TranslationPageState extends State<TranslationPage> {
         icon: icon,
         title: title,
         subtitle: sub,
-        trailing: st.trEngine == value ? Icon(Icons.check_circle_rounded, color: accentOf(context)) : const SizedBox(width: 24),
+        trailing: st.trEngine == value ? Icon(CupertinoIcons.check_mark_circled_solid, color: accentOf(context)) : const SizedBox(width: 24),
         onTap: () async {
           if (value == 'gemini' && _key.text.trim().isEmpty && !await askPro(context)) return;
           setState(() => st.trEngine = value);
@@ -2007,17 +2175,17 @@ class _TranslationPageState extends State<TranslationPage> {
         body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
           GroupCard(title: t('howItWorks'), children: [
             GroupTile(
-                icon: Icons.bolt_rounded,
+                icon: CupertinoIcons.bolt_fill, color: IosColors.orange,
                 title: t('instant'),
                 subtitle: t('instantSub')),
             GroupTile(
-                icon: Icons.auto_fix_high_rounded,
+                icon: CupertinoIcons.lightbulb_fill, color: IosColors.yellow,
                 title: t('precise'),
                 subtitle: t('preciseOn')),
           ]),
           GroupCard(title: t('precise'), children: [
-            _choice('gemini', Icons.auto_fix_high_rounded, 'Gemini', t('geminiSmart')),
-            _choice('device', Icons.phone_iphone_rounded, t('deviceTranslate'), t('phoneEngineSub')),
+            _choice('gemini', CupertinoIcons.lightbulb_fill, 'Gemini', t('geminiSmart')),
+            _choice('device', CupertinoIcons.device_phone_portrait, t('deviceTranslate'), t('phoneEngineSub')),
           ]),
           if (st.trEngine == 'gemini')
           GroupCard(
@@ -2078,7 +2246,7 @@ class EngineChoice extends StatelessWidget {
             Expanded(
               child: _EngineCard(
                 selected: !strong,
-                icon: Icons.phone_iphone_rounded,
+                icon: CupertinoIcons.device_phone_portrait,
                 title: t('engineNormal'),
                 subtitle: t('engineNormalSub'),
                 onTap: () => _pick(context, false),
@@ -2089,7 +2257,7 @@ class EngineChoice extends StatelessWidget {
               child: _EngineCard(
                 selected: strong,
                 strong: true,
-                icon: Icons.bolt_rounded,
+                icon: CupertinoIcons.bolt_fill,
                 title: t('engineStrong'),
                 subtitle: strongSub,
                 onTap: () => _pick(context, true),
@@ -2140,7 +2308,7 @@ class _EngineCard extends StatelessWidget {
           AnimatedOpacity(
             opacity: selected ? 1 : 0,
             duration: const Duration(milliseconds: 200),
-            child: Icon(Icons.check_circle_rounded, color: accent, size: 22),
+            child: Icon(CupertinoIcons.check_mark_circled_solid, color: accent, size: 22),
           ),
         ]),
         const SizedBox(height: 10),
@@ -2232,7 +2400,7 @@ class _ProCard extends StatelessWidget {
                   Text(sub, style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13)),
                 ]),
               ),
-              Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+              Icon(Directionality.of(context) == TextDirection.rtl ? CupertinoIcons.chevron_left : CupertinoIcons.chevron_right,
                   color: Colors.white70),
             ]),
           ),

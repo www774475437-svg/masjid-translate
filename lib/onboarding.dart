@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -355,10 +356,10 @@ class _ToolsArtState extends State<_ToolsArt> with SingleTickerProviderStateMixi
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     const items = [
-      (Icons.mic_rounded, 'obF1', Color(0xFF2E6BE6)),
-      (Icons.menu_book_rounded, 'obF2', Color(0xFF16A34A)),
-      (Icons.ios_share_rounded, 'obF3', Color(0xFF7B61FF)),
-      (Icons.language_rounded, 'obF4', Color(0xFFF08A24)),
+      (CupertinoIcons.mic_fill, 'obF1', Color(0xFF2E6BE6)),
+      (CupertinoIcons.book, 'obF2', Color(0xFF16A34A)),
+      (CupertinoIcons.square_arrow_up, 'obF3', Color(0xFF7B61FF)),
+      (CupertinoIcons.globe, 'obF4', Color(0xFFF08A24)),
     ];
     Widget tile(int i) {
       final f = items[i];
@@ -420,7 +421,7 @@ class LastChance extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
                 const Spacer(),
-                GlassCircle(Icons.close_rounded, size: 36, tip: t('close'), onTap: () => Navigator.of(context).pop()),
+                GlassCircle(CupertinoIcons.xmark, size: 36, tip: t('close'), onTap: () => Navigator.of(context).pop()),
               ]),
               const Center(child: VoiceOrb(size: 110)),
               const SizedBox(height: 14),

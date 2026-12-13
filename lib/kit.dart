@@ -1,6 +1,6 @@
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -43,9 +43,22 @@ ThemeData buildTheme(bool dark) {
     outlineVariant: dark ? const Color(0xFF3A3A3C) : const Color(0xFFD1D1D6),
     onSurfaceVariant: dark ? const Color(0xFFB9B9BE) : const Color(0xFF5C5C61),
   );
+  final font = I18n.ui == 'ur' ? 'System' : 'Tajawal';
+  final ink = dark ? Colors.white : kInk;
   return ThemeData(
     useMaterial3: true,
-    fontFamily: I18n.ui == 'ur' ? 'System' : 'Tajawal',
+    fontFamily: font,
+    // عناوين آبل الكبيرة بخط التطبيق نفسه
+    cupertinoOverrideTheme: CupertinoThemeData(
+      brightness: dark ? Brightness.dark : Brightness.light,
+      primaryColor: accent,
+      textTheme: CupertinoTextThemeData(
+        primaryColor: accent,
+        textStyle: TextStyle(fontFamily: font, fontSize: 16, color: ink),
+        navLargeTitleTextStyle: TextStyle(fontFamily: font, fontSize: 33, fontWeight: FontWeight.w800, color: ink, height: 1.25),
+        navTitleTextStyle: TextStyle(fontFamily: font, fontSize: 17, fontWeight: FontWeight.w800, color: ink),
+      ),
+    ),
     colorScheme: scheme,
     scaffoldBackgroundColor: bg,
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
@@ -187,7 +200,7 @@ class CrystalBack extends StatelessWidget {
         padding: const EdgeInsetsDirectional.only(start: 10),
         child: Center(
           child: GlassCircle(
-              Directionality.of(context) == TextDirection.rtl ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
+              Directionality.of(context) == TextDirection.rtl ? CupertinoIcons.chevron_right : CupertinoIcons.chevron_left,
               size: 38,
               tip: tip,
               onTap: onTap ?? () => Navigator.of(context).maybePop()),
@@ -554,22 +567,41 @@ class _DropPainter extends CustomPainter {
   bool shouldRepaint(_DropPainter o) => o.t != t || o.dark != dark;
 }
 
-/// مربع أيقونة صغير بلون ناعم، كصفوف إعدادات الآيفون.
+/// ألوان مربعات الأيقونات، نفس ألوان إعدادات الآيفون.
+class IosColors {
+  static const blue = Color(0xFF0A84FF);
+  static const green = Color(0xFF34C759);
+  static const orange = Color(0xFFFF9500);
+  static const red = Color(0xFFFF3B30);
+  static const purple = Color(0xFFAF52DE);
+  static const indigo = Color(0xFF5856D6);
+  static const teal = Color(0xFF30B0C7);
+  static const gray = Color(0xFF8E8E93);
+  static const pink = Color(0xFFFF2D55);
+  static const yellow = Color(0xFFFFB800);
+}
+
+/// مربع أيقونة كإعدادات الآيفون: لون صافٍ وأيقونة بيضاء.
 class IconSquare extends StatelessWidget {
   final IconData icon;
   final double size;
   final Color? color;
-  const IconSquare(this.icon, {super.key, this.size = 32, this.color});
+  const IconSquare(this.icon, {super.key, this.size = 30, this.color});
   @override
   Widget build(BuildContext context) {
-    final c = color ?? accentOf(context);
+    final c = color ?? IosColors.blue;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-          color: c.withValues(alpha: isDark(context) ? 0.18 : 0.12),
-          borderRadius: BorderRadius.circular(size * 0.28)),
-      child: Icon(icon, color: c, size: size * 0.58),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color.lerp(c, Colors.white, 0.12)!, c],
+        ),
+        borderRadius: BorderRadius.circular(size * 0.25),
+      ),
+      child: Icon(icon, color: Colors.white, size: size * 0.6),
     );
   }
 }
@@ -587,7 +619,7 @@ class GroupCard extends StatelessWidget {
     for (var i = 0; i < children.length; i++) {
       items.add(children[i]);
       if (i < children.length - 1) {
-        items.add(Divider(height: 1, thickness: 0.6, indent: 60, endIndent: 16, color: dark ? Colors.white10 : const Color(0x1A000000)));
+        items.add(Divider(height: 1, thickness: 0.6, indent: 62, endIndent: 16, color: dark ? Colors.white10 : const Color(0x1A000000)));
       }
     }
     final muted = dark ? const Color(0xFFA7B6D1) : const Color(0xFF7A8499);
@@ -638,7 +670,7 @@ class GroupTile extends StatelessWidget {
       trailing: trailing ??
           (onTap != null
               ? Icon(
-                  Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                  Directionality.of(context) == TextDirection.rtl ? CupertinoIcons.chevron_left : CupertinoIcons.chevron_right,
                   color: Theme.of(context).colorScheme.outline)
               : null),
     );
@@ -854,5 +886,57 @@ class _PinchToResizeState extends State<PinchToResize> {
         onPointerUp: _up,
         onPointerCancel: _up,
         child: widget.child,
+      );
+}
+
+/// صفحة رئيسية بعنوان كبير يصغر ويثبت أعلى الشاشة عند النزول، مثل تطبيقات آبل.
+/// تحت العنوان شريط زجاجي شفاف يظهر ما خلفه مموّهًا.
+class LargeTitleList extends StatelessWidget {
+  final String title;
+  final Widget? trailing;
+  final Future<void> Function()? onRefresh;
+  final List<Widget> children;
+  const LargeTitleList({super.key, required this.title, required this.children, this.trailing, this.onRefresh});
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+      slivers: [
+        CupertinoSliverNavigationBar(
+          largeTitle: Text(title),
+          trailing: trailing,
+          automaticallyImplyLeading: false,
+          automaticallyImplyTitle: false,
+          transitionBetweenRoutes: false,
+          border: null,
+          backgroundColor: (dark ? const Color(0xFF0C1526) : const Color(0xFFF1F5FC)).withValues(alpha: 0.72),
+        ),
+        if (onRefresh != null) CupertinoSliverRefreshControl(onRefresh: onRefresh),
+        SliverPadding(
+          padding: const EdgeInsets.only(bottom: 130),
+          sliver: SliverList(delegate: SliverChildListDelegate(children)),
+        ),
+      ],
+    );
+  }
+}
+
+/// خانة بحث مثل شريط Safari: رمادية شفافة بزوايا مستديرة.
+class IosSearchField extends StatelessWidget {
+  final String hint;
+  final ValueChanged<String> onChanged;
+  const IosSearchField({super.key, required this.hint, required this.onChanged});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+        child: CupertinoSearchTextField(
+          placeholder: hint,
+          onChanged: onChanged,
+          style: TextStyle(fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily, fontSize: 16, color: Theme.of(context).colorScheme.onSurface),
+          placeholderStyle: TextStyle(fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily, fontSize: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          borderRadius: BorderRadius.circular(14),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+        ),
       );
 }

@@ -37,6 +37,14 @@ class Session {
   bool hasAudio;
   final List<Segment> segments;
 
+  /// معلومات يضيفها المستخدم بعد المحاضرة، ليتذكرها بعد سنين.
+  String sheikh;
+  String mosque;
+  String notes;
+  String place; // وصف المكان أو العنوان
+  double? lat, lng;
+  String summary; // ملخّص الخطبة بالذكاء الاصطناعي
+
   Session({
     required this.id,
     required this.title,
@@ -46,7 +54,16 @@ class Session {
     this.durationMs = 0,
     this.hasAudio = false,
     List<Segment>? segments,
+    this.sheikh = '',
+    this.mosque = '',
+    this.notes = '',
+    this.place = '',
+    this.lat,
+    this.lng,
+    this.summary = '',
   }) : segments = segments ?? [];
+
+  bool get hasInfo => sheikh.isNotEmpty || mosque.isNotEmpty || notes.isNotEmpty || place.isNotEmpty || lat != null;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -57,6 +74,13 @@ class Session {
         'targetLang': targetLang,
         'hasAudio': hasAudio,
         'segments': segments.map((s) => s.toJson()).toList(),
+        if (sheikh.isNotEmpty) 'sheikh': sheikh,
+        if (mosque.isNotEmpty) 'mosque': mosque,
+        if (notes.isNotEmpty) 'notes': notes,
+        if (place.isNotEmpty) 'place': place,
+        if (lat != null) 'lat': lat,
+        if (lng != null) 'lng': lng,
+        if (summary.isNotEmpty) 'summary': summary,
       };
 
   factory Session.fromJson(Map<String, dynamic> j) => Session(
@@ -70,6 +94,13 @@ class Session {
         segments: ((j['segments'] ?? []) as List)
             .map((e) => Segment.fromJson(Map<String, dynamic>.from(e)))
             .toList(),
+        sheikh: (j['sheikh'] ?? '') as String,
+        mosque: (j['mosque'] ?? '') as String,
+        notes: (j['notes'] ?? '') as String,
+        place: (j['place'] ?? '') as String,
+        lat: (j['lat'] as num?)?.toDouble(),
+        lng: (j['lng'] as num?)?.toDouble(),
+        summary: (j['summary'] ?? '') as String,
       );
 }
 

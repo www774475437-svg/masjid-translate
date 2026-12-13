@@ -14,6 +14,13 @@ if "RECORD_AUDIO" not in m:
         '    <uses-permission android:name="android.permission.WAKE_LOCK"/>\n'
     )
     m = m.replace("    <application", perms + "    <application", 1)
+# أذونات أُضيفت لاحقًا: موقع المحاضرة، وإشعار الترجمة على شاشة القفل
+extra = ""
+for perm in ("ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "POST_NOTIFICATIONS"):
+    if perm not in m:
+        extra += f'    <uses-permission android:name="android.permission.{perm}"/>\n'
+if extra:
+    m = m.replace("    <application", extra + "    <application", 1)
 m = re.sub(r'android:label="[^"]*"', f'android:label="{APP_NAME}"', m, count=1)
 speech_q = (
     "        <intent>\n"
@@ -32,6 +39,14 @@ for name in ("build.gradle.kts", "build.gradle"):
     if g.exists():
         t = g.read_text(encoding="utf-8")
         t = t.replace("flutter.minSdkVersion", "24")
+        # مكتبة الإشعارات تحتاج «desugaring» لميزات جافا الحديثة على الأجهزة القديمة
+        if "desugar" not in t.lower():
+            if name.endswith(".kts"):
+                t = t.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", 1)
+                t += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+            else:
+                t = t.replace("compileOptions {", "compileOptions {\n        coreLibraryDesugaringEnabled true", 1)
+                t += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
         g.write_text(t, encoding="utf-8")
 
 # فحص «lint» في مكتبات الشراء يتعطل أحيانًا بلا سبب في الكود، فنوقفه عند البناء

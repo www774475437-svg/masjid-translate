@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F1F5FC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#05070C" media="(prefers-color-scheme: dark)">
+<title>ترجمة المسجد — بث مباشر</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg1: #DDE8FD; --bg2: #F1F5FC; --card: rgba(255,255,255,.78); --ink: #0E1A2E; --muted: #5C6478;
+    --line: rgba(14,26,46,.08); --blue: #1E5BD8; --soft: rgba(30,91,216,.08); --size: 24px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg1: #0C1526; --bg2: #05070C; --card: rgba(28,30,36,.72); --ink: #F3F5FA; --muted: #A7B0C2;
+            --line: rgba(255,255,255,.08); --blue: #8AB4FF; --soft: rgba(138,180,255,.12); }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font-family: "Tajawal", -apple-system, "SF Arabic", "Segoe UI", sans-serif; color: var(--ink);
+         background: linear-gradient(180deg, var(--bg1) 0, var(--bg2) 420px) no-repeat, var(--bg2); }
+  .glass { background: var(--card); border: 1px solid var(--line);
+           -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6); }
+  header { position: sticky; top: 0; z-index: 5; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; }
+  .bar { display: flex; align-items: center; gap: 10px; border-radius: 26px; padding: 10px 14px; }
+  .bar img { width: 38px; height: 38px; border-radius: 10px; }
+  .bar .ttl { flex: 1; min-width: 0; }
+  .bar h1 { margin: 0; font-size: 1.02rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar small { color: var(--muted); font-weight: 700; font-size: .8rem; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 16px;
+          font-weight: 800; font-size: .82rem; background: var(--soft); color: var(--blue); white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #FF3B30; box-shadow: 0 0 0 0 rgba(255,59,48,.5);
+         animation: pulse 1.6s infinite; }
+  .ended .dot { background: var(--muted); animation: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,59,48,.45); } 70% { box-shadow: 0 0 0 8px rgba(255,59,48,0); } 100% { box-shadow: 0 0 0 0 rgba(255,59,48,0); } }
+  main { padding: 6px 14px 140px; max-width: 760px; margin: 0 auto; }
+  .seg { border-radius: 22px; padding: 16px 18px; margin: 10px 0; animation: rise .35s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .seg .tr { font-size: var(--size); line-height: 1.7; font-weight: 700; }
+  .seg .src { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted);
+              font-size: calc(var(--size) * .6); line-height: 1.55; }
+  .hide-src .src { display: none; }
+  .now { border: 1.5px solid var(--blue); }
+  .now .lbl { display: inline-block; font-size: .75rem; font-weight: 800; color: var(--blue); background: var(--soft);
+              padding: 3px 9px; border-radius: 10px; margin-bottom: 6px; }
+  .now .tr { opacity: .8; }
+  .verse { margin-top: 10px; padding: 10px 14px; border-radius: 16px; background: var(--soft); }
+  .verse .ref { color: var(--blue); font-weight: 800; font-size: .8rem; }
+  .verse .q { font-family: "KFGQPC Uthmanic Script HAFS", "Amiri Quran", "Amiri", serif; font-size: var(--size);
+              line-height: 2; direction: rtl; text-align: right; }
+  .verse .e { direction: ltr; text-align: left; color: var(--muted); font-size: calc(var(--size) * .6); line-height: 1.5; }
+  .empty { text-align: center; color: var(--muted); padding: 90px 20px; font-weight: 700; line-height: 1.8; }
+  .tools { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 14px); left: 50%; transform: translateX(-50%);
+           display: flex; gap: 6px; padding: 7px; border-radius: 30px; z-index: 6; }
+  .tools button { border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 800;
+                  font-size: 1rem; padding: 10px 14px; border-radius: 22px; cursor: pointer; min-width: 46px; }
+  .tools button:active { background: var(--soft); }
+  .tools .on { background: var(--soft); color: var(--blue); }
+  .banner { margin: 10px 0; padding: 14px 16px; border-radius: 20px; text-align: center; font-weight: 800; }
+  .banner a { color: var(--blue); }
+  .ltr { direction: ltr; text-align: left; }
+  .rtl { direction: rtl; text-align: right; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar glass">
+    <img src="icon.png" alt="">
+    <div class="ttl">
+      <h1 id="title">ترجمة المسجد</h1>
+      <small id="pair"></small>
+    </div>
+    <span class="chip" id="state"><span class="dot"></span><span id="stateText">مباشر</span></span>
+    <span class="chip" id="viewers" title="">👥 <span id="vn">0</span></span>
+  </div>
+</header>
+<main id="list">
+  <div class="empty" id="empty">جارٍ الاتصال بالبث…</div>
+</main>
+<div class="tools glass">
+  <button id="smaller" aria-label="smaller">A−</button>
+  <button id="bigger" aria-label="bigger">A+</button>
+  <button id="srcBtn" aria-label="original">⇆</button>
+  <button id="followBtn" class="on" aria-label="follow">↓</button>
+</div>
+<script>
+(function () {
+  const API = 'wss://masjid-translate-api.www774475437.workers.dev';
+  const params = new URLSearchParams(location.search);
+  const code = (params.get('r') || location.hash.replace('#', '') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  const ui = (navigator.language || 'ar').slice(0, 2);
+  const L = {
+    ar: { live: 'مباشر', ended: 'انتهى البث', wait: 'بانتظار أول جملة… الترجمة تظهر هنا لحظة بلحظة.', conn: 'جارٍ الاتصال بالبث…',
+          bad: 'رمز البث غير صحيح أو انتهت صلاحيته.', now: 'يقال الآن', lost: 'انقطع الاتصال، نعيد المحاولة…', endMsg: 'انتهى البث. جزاكم الله خيرًا.',
+          get: 'حمّل تطبيق «ترجمة المسجد»', viewers: 'متابع' },
+    en: { live: 'Live', ended: 'Ended', wait: 'Waiting for the first sentence… the translation appears here live.', conn: 'Connecting…',
+          bad: 'This broadcast code is wrong or has expired.', now: 'Now speaking', lost: 'Connection lost, retrying…', endMsg: 'The broadcast has ended.',
+          get: 'Get the «Masjid Translate» app', viewers: 'viewers' },
+  };
+  const T = L[ui] || L.en;
+  const RTL = ['ar', 'ur', 'fa', 'he'];
+  const $ = (id) => document.getElementById(id);
+  const list = $('list');
+  let segs = new Map(), partial = '', tgt = 'ar', src = 'en', follow = true, ended = false, tries = 0;
+
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+  function load(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
+  let size = Number(load('mt-size')) || 24;
+  let showSrc = load('mt-src') === '1';
+  function applySize() { document.documentElement.style.setProperty('--size', size + 'px'); store('mt-size', String(size)); }
+  function applySrc() { document.body.classList.toggle('hide-src', !showSrc); $('srcBtn').classList.toggle('on', showSrc); store('mt-src', showSrc ? '1' : '0'); }
+  applySize(); applySrc();
+  $('smaller').onclick = () => { size = Math.max(14, size - 2); applySize(); };
+  $('bigger').onclick = () => { size = Math.min(56, size + 2); applySize(); };
+  $('srcBtn').onclick = () => { showSrc = !showSrc; applySrc(); };
+  $('followBtn').onclick = () => { follow = !follow; $('followBtn').classList.toggle('on', follow); if (follow) toEnd(); };
+  $('stateText').textContent = T.live;
+  if (!RTL.includes(ui)) { document.documentElement.dir = 'ltr'; document.documentElement.lang = ui; }
+
+  function names(c) {
+    try { return new Intl.DisplayNames([ui], { type: 'language' }).of(c) || c; } catch (_) { return c; }
+  }
+  function dirOf(c) { return RTL.includes(c) ? 'rtl' : 'ltr'; }
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function toEnd() { window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); }
+  window.addEventListener('scroll', () => {
+    const atEnd = window.innerHeight + window.scrollY >= document.body.scrollHeight - 140;
+    if (!atEnd && follow && window.__userScroll) { follow = false; $('followBtn').classList.remove('on'); }
+    if (atEnd && !follow) { follow = true; $('followBtn').classList.add('on'); }
+  }, { passive: true });
+  ['touchstart', 'wheel'].forEach((e) => window.addEventListener(e, () => { window.__userScroll = true; setTimeout(() => (window.__userScroll = false), 1200); }, { passive: true }));
+
+  function card(s) {
+    const c = el('div', 'seg glass');
+    c.dataset.i = s.i;
+    const tr = el('div', 'tr ' + dirOf(tgt), s.ar || '…');
+    c.appendChild(tr);
+    if (s.vq) {
+      const v = el('div', 'verse');
+      if (s.vr) v.appendChild(el('div', 'ref ' + dirOf(tgt), s.vr));
+      v.appendChild(el('div', 'q', s.vq));
+      if (s.ve) v.appendChild(el('div', 'e', s.ve));
+      c.appendChild(v);
+    }
+    if (s.src) c.appendChild(el('div', 'src ' + dirOf(src), s.src));
+    return c;
+  }
+  function render() {
+    list.innerHTML = '';
+    const all = [...segs.values()].sort((a, b) => a.i - b.i);
+    if (!all.length && !partial && !ended) list.appendChild(el('div', 'empty', T.wait));
+    for (const s of all) list.appendChild(card(s));
+    if (partial && !ended) {
+      const c = el('div', 'seg glass now');
+      c.appendChild(el('div', 'lbl', T.now));
+      c.appendChild(el('div', 'tr ' + dirOf(tgt), partial));
+      list.appendChild(c);
+    }
+    if (ended) {
+      const b = el('div', 'banner glass');
+      b.appendChild(el('div', '', T.endMsg));
+      const a = el('a', '', T.get); a.href = './'; b.appendChild(a);
+      list.appendChild(b);
+    }
+    if (follow) toEnd();
+  }
+  function setMeta(m) {
+    if (m.title) { $('title').textContent = m.title; document.title = m.title + ' — ' + (ui === 'ar' ? 'ترجمة المسجد' : 'Masjid Translate'); }
+    if (m.src) src = m.src;
+    if (m.tgt) tgt = m.tgt;
+    $('pair').textContent = names(src) + (RTL.includes(ui) ? ' ← ' : ' → ') + names(tgt);
+  }
+  function setEnded(v) {
+    ended = v;
+    document.body.classList.toggle('ended', v);
+    $('stateText').textContent = v ? T.ended : T.live;
+  }
+
+  function connect() {
+    if (!code) { list.innerHTML = ''; list.appendChild(el('div', 'empty', T.bad)); return; }
+    const ws = new WebSocket(API + '/live/' + code + '/watch');
+    ws.onopen = () => { tries = 0; };
+    ws.onmessage = (ev) => {
+      let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
+      if (m.t === 'snap') {
+        setMeta(m); segs = new Map((m.segs || []).map((s) => [s.i, s])); partial = m.partial || ''; setEnded(!!m.ended); render();
+      } else if (m.t === 'meta') { setMeta(m); }
+      else if (m.t === 'seg') { segs.set(m.i, m); partial = ''; render(); }
+      else if (m.t === 'partial') { partial = m.ar || ''; render(); }
+      else if (m.t === 'count') { $('vn').textContent = m.n; }
+      else if (m.t === 'end') { setEnded(true); partial = ''; render(); }
+    };
+    ws.onclose = (ev) => {
+      if (ended) return;
+      if (ev.code === 1006 && tries > 6 && !segs.size) { list.innerHTML = ''; list.appendChild(el('div', 'empty', T.bad)); return; }
+      tries++;
+      setTimeout(connect, Math.min(8000, 600 * tries));
+    };
+  }
+  fetch('https://masjid-translate-api.www774475437.workers.dev/live/' + code + '/info')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => { if (!j) { list.innerHTML = ''; list.appendChild(el('div', 'empty', T.bad)); return; } setMeta(j); connect(); })
+    .catch(() => connect());
+})();
+</script>
+</body>
+</html>

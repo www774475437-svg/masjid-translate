@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -292,7 +293,7 @@ class ProBadge extends StatelessWidget {
           boxShadow: [BoxShadow(color: kAura[2].withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))],
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.bolt_rounded, color: Colors.white, size: size * 1.15),
+          Icon(CupertinoIcons.bolt_fill, color: Colors.white, size: size * 1.15),
           const SizedBox(width: 3),
           Text(label, style: TextStyle(color: Colors.white, fontSize: size, fontWeight: FontWeight.w900, height: 1.2)),
         ]),
