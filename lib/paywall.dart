@@ -17,7 +17,8 @@ Future<String?> openPaywall(BuildContext context, {bool welcome = false}) {
 
 /// قبل اختيار المحرّك الأقوى: المشترك يمرّ مباشرة، وغيره يرى صفحة الاشتراك.
 Future<bool> askPro(BuildContext context) async {
-  if (Pro.I.subscribed) return true;
+  // في الساعة المجانية يعمل مباشرة؛ صفحة الاشتراك بعد انتهائها فقط
+  if (Pro.I.canUse) return true;
   return await openPaywall(context) == 'pro';
 }
 
@@ -163,6 +164,28 @@ class _PaywallPageState extends State<PaywallPage> {
                 busy: pro.busy,
                 onTap: _subscribe,
               ),
+              if (!pro.subscribed && pro.hasFree)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        Navigator.of(context).pop('pro');
+                      },
+                      icon: const Icon(Icons.timer_outlined, size: 20),
+                      label: Text(t('proTryFree', {'n': pro.freeLeftMin}),
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: accentOf(context),
+                        side: BorderSide(color: accentOf(context).withValues(alpha: 0.5), width: 1.4),
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                      ),
+                    ),
+                  ),
+                ),
               if (!pro.subscribed && pro.trialEligible)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -181,13 +204,9 @@ class _PaywallPageState extends State<PaywallPage> {
                 ),
                 Text('·', style: TextStyle(color: muted)),
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(pro.hasFree || pro.subscribed ? 'pro' : 'standard'),
+                  onPressed: () => Navigator.of(context).pop(pro.subscribed ? 'pro' : 'standard'),
                   child: Text(
-                    pro.subscribed
-                        ? t('proContinue')
-                        : pro.hasFree
-                            ? t('proTryFree', {'n': pro.freeLeftMin})
-                            : t('proUseStandard'),
+                    pro.subscribed ? t('proContinue') : t('proUseStandard'),
                     style: TextStyle(color: accentOf(context), fontWeight: FontWeight.w800),
                   ),
                 ),

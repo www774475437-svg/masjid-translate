@@ -521,7 +521,7 @@ class _LivePageState extends State<LivePage> {
   }
 
   void _font(double delta) {
-    st.fontSize = (st.fontSize + delta).clamp(16, 40).toDouble();
+    st.fontSize = (st.fontSize + delta).clamp(14, 40).toDouble();
     st.save();
     setState(() {});
   }
@@ -549,7 +549,12 @@ class _LivePageState extends State<LivePage> {
         body: Stack(children: [
           // الترجمة
           Positioned.fill(
-            child: empty
+            // قرصة بإصبعين تكبّر النص أو تصغّره
+            child: PinchToResize(
+              value: st.fontSize,
+              onChanged: (v) => setState(() => st.fontSize = v),
+              onEnd: () => st.save(),
+              child: empty
                 ? _ListeningEmpty(preparing: _preparing, paused: _c.paused, error: _c.error, level: _c.level)
                 : ListView.builder(
                     controller: _scroll,
@@ -583,6 +588,7 @@ class _LivePageState extends State<LivePage> {
                       );
                     },
                   ),
+            ),
           ),
           // تلاشٍ ناعم خلف الشريط العلوي وخلف الأزرار السفلية، حتى لا يختلط النص بهما
           Positioned(
@@ -1330,36 +1336,13 @@ class _SessionPageState extends State<SessionPage> {
   Future<void> _sentenceMenu(int i) async {
     HapticFeedback.mediumImpact();
     final e = s.segments[i];
-    final v = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: Glass(
-            radius: 30,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                for (final (key, icon, label) in [
-                  ('copy', Icons.copy_rounded, t('copySentence')),
-                  ('share', Icons.ios_share_rounded, t('shareSentence')),
-                  ('mark', e.marked ? Icons.bookmark_remove_rounded : Icons.bookmark_add_rounded, e.marked ? t('unmark') : t('mark')),
-                  ('edit', Icons.edit_rounded, t('editTranslation')),
-                  ('del', Icons.delete_outline_rounded, t('deleteSentence')),
-                ])
-                  ListTile(
-                    leading: IconSquare(icon, color: key == 'del' ? const Color(0xFFB3261E) : null),
-                    title: Text(label,
-                        style: TextStyle(fontWeight: FontWeight.w700, color: key == 'del' ? const Color(0xFFB3261E) : null)),
-                    onTap: () => Navigator.pop(ctx, key),
-                  ),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
+    final v = await showGlassActions(context, items: [
+      GlassAction('copy', Icons.copy_rounded, t('copySentence')),
+      GlassAction('share', Icons.ios_share_rounded, t('shareSentence')),
+      GlassAction('mark', e.marked ? Icons.bookmark_remove_rounded : Icons.bookmark_add_rounded, e.marked ? t('unmark') : t('mark')),
+      GlassAction('edit', Icons.edit_rounded, t('editTranslation')),
+      GlassAction('del', Icons.delete_outline_rounded, t('deleteSentence'), danger: true),
+    ]);
     final both = '${e.ar}\n${e.src}';
     switch (v) {
       case 'copy':
@@ -1425,40 +1408,16 @@ class _SessionPageState extends State<SessionPage> {
   }
 
   void _menu() async {
-    final v = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: Glass(
-            radius: 30,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                for (final (key, icon, label) in [
-                  ('share', Icons.ios_share_rounded, t('shareText')),
-                  ('file', Icons.description_rounded, t('shareFile')),
-                  if (_audio != null) ('audio', Icons.audio_file_rounded, t('shareAudio')),
-                  ('copy0', Icons.copy_rounded, t('copyBoth')),
-                  ('copy1', Icons.copy_rounded, t('copyTranslation', {'lang': langLabel(tgtLang)})),
-                  ('copy2', Icons.copy_rounded, t('copyOriginal', {'lang': langLabel(srcLang)})),
-                  ('rename', Icons.edit_rounded, t('rename')),
-                  ('delete', Icons.delete_outline_rounded, t('deleteLecture')),
-                ])
-                  ListTile(
-                    leading: IconSquare(icon, color: key == 'delete' ? const Color(0xFFB3261E) : null),
-                    title: Text(label,
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700, color: key == 'delete' ? const Color(0xFFB3261E) : null)),
-                    onTap: () => Navigator.pop(ctx, key),
-                  ),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
+    final v = await showGlassActions(context, title: s.title, items: [
+      GlassAction('share', Icons.ios_share_rounded, t('shareText')),
+      GlassAction('file', Icons.description_rounded, t('shareFile')),
+      if (_audio != null) GlassAction('audio', Icons.audio_file_rounded, t('shareAudio')),
+      GlassAction('copy0', Icons.copy_rounded, t('copyBoth')),
+      GlassAction('copy1', Icons.copy_rounded, t('copyTranslation', {'lang': langLabel(tgtLang)})),
+      GlassAction('copy2', Icons.copy_rounded, t('copyOriginal', {'lang': langLabel(srcLang)})),
+      GlassAction('rename', Icons.edit_rounded, t('rename')),
+      GlassAction('delete', Icons.delete_outline_rounded, t('deleteLecture'), danger: true),
+    ]);
     switch (v) {
       case 'share':
         await Share.share(_text(_view), subject: s.title);
@@ -1510,7 +1469,11 @@ class _SessionPageState extends State<SessionPage> {
           ]),
         ),
         Expanded(
-          child: shown.isEmpty
+          child: PinchToResize(
+            value: widget.settings.fontSize,
+            onChanged: (v) => setState(() => widget.settings.fontSize = v),
+            onEnd: () => widget.settings.save(),
+            child: shown.isEmpty
               ? Center(
                   child: Padding(
                   padding: const EdgeInsets.all(32),
@@ -1583,6 +1546,7 @@ class _SessionPageState extends State<SessionPage> {
                     );
                   },
                 ),
+          ),
         ),
       ]),
     ).withPlayer(_audioReady ? _PlayerBar(player: _player) : null);
@@ -1842,10 +1806,10 @@ class _SettingsTabState extends State<SettingsTab> {
                 Text('${st.fontSize.round()}', style: TextStyle(fontWeight: FontWeight.w800, color: accentOf(context))),
               ]),
               Slider(
-                value: st.fontSize,
-                min: 16,
+                value: st.fontSize.clamp(14, 40).toDouble(),
+                min: 14,
                 max: 40,
-                divisions: 12,
+                divisions: 13,
                 activeColor: accentOf(context),
                 onChanged: (v) => setState(() => st.fontSize = v),
                 onChangeEnd: (_) => _save(),
@@ -2083,7 +2047,8 @@ class EngineChoice extends StatelessWidget {
   Future<void> _pick(BuildContext context, bool strong) async {
     final st = settings;
     if (strong == st.wantsStrong) return;
-    if (strong && !Pro.I.subscribed) {
+    // ما دام في الساعة المجانية وقت، يعمل الأقوى مباشرة؛ صفحة الاشتراك بعد انتهائها فقط
+    if (strong && !Pro.I.canUse) {
       if (await openPaywall(context) != 'pro') return;
     }
     st.setStrong(strong);
@@ -2181,7 +2146,15 @@ class _EngineCard extends StatelessWidget {
         const SizedBox(height: 10),
         Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: cs.onSurface)),
         const SizedBox(height: 2),
-        Text(subtitle, style: TextStyle(fontSize: 12.5, height: 1.45, color: cs.onSurfaceVariant)),
+        if (strong && !Pro.I.subscribed && Pro.I.hasFree)
+          Container(
+            margin: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+            child: Text(subtitle, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: accent)),
+          )
+        else
+          Text(subtitle, style: TextStyle(fontSize: 13, height: 1.45, color: cs.onSurfaceVariant)),
       ]),
     );
     return Pulse(

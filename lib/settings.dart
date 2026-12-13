@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:google_mlkit_translation/google_mlkit_translation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,12 +28,12 @@ const sourceLangs = <SourceLang>[
   SourceLang('es', 'الإسبانية', 'Español', 'es_ES', 'es', TranslateLanguage.spanish, 'Spanish'),
   SourceLang('de', 'الألمانية', 'Deutsch', 'de_DE', 'de', TranslateLanguage.german, 'German'),
   SourceLang('tr', 'التركية', 'Türkçe', 'tr_TR', 'tr', TranslateLanguage.turkish, 'Turkish'),
-  SourceLang('ur', 'الأردية', 'اردو', 'ur_PK', null, TranslateLanguage.urdu, 'Urdu', rtl: true),
-  SourceLang('fa', 'الفارسية', 'فارسی', 'fa_IR', null, TranslateLanguage.persian, 'Persian', rtl: true),
+  SourceLang('ur', 'الأردية', 'اردو', 'ur_PK', 'ur', TranslateLanguage.urdu, 'Urdu', rtl: true),
+  SourceLang('fa', 'الفارسية', 'فارسی', 'fa_IR', 'fa', TranslateLanguage.persian, 'Persian', rtl: true),
   SourceLang('id', 'الإندونيسية', 'Indonesia', 'id_ID', 'id', TranslateLanguage.indonesian, 'Indonesian'),
   SourceLang('ms', 'الملايوية', 'Melayu', 'ms_MY', 'ms', TranslateLanguage.malay, 'Malay'),
   SourceLang('hi', 'الهندية', 'हिन्दी', 'hi_IN', 'hi', TranslateLanguage.hindi, 'Hindi'),
-  SourceLang('bn', 'البنغالية', 'বাংলা', 'bn_BD', null, TranslateLanguage.bengali, 'Bengali'),
+  SourceLang('bn', 'البنغالية', 'বাংলা', 'bn_BD', 'bn', TranslateLanguage.bengali, 'Bengali'),
   SourceLang('ru', 'الروسية', 'Русский', 'ru_RU', 'ru', TranslateLanguage.russian, 'Russian'),
   SourceLang('zh', 'الصينية', '中文', 'zh_CN', 'zh', TranslateLanguage.chinese, 'Chinese'),
   SourceLang('ja', 'اليابانية', '日本語', 'ja_JP', 'ja', TranslateLanguage.japanese, 'Japanese'),
@@ -81,7 +83,7 @@ class AppSettings {
     this.targetLang = 'ar',
     this.recordAudio = true,
     this.uiLang = 'auto',
-    this.fontSize = 24,
+    this.fontSize = 20,
     this.theme = 'system',
     this.showSrcLive = false,
     this.keepScreenOn = true,
@@ -140,7 +142,8 @@ class AppSettings {
       targetLang: p.getString('targetLang') ?? 'ar',
       recordAudio: p.getBool('recordAudio') ?? true,
       uiLang: p.getString('uiLang') ?? 'auto',
-      fontSize: p.getDouble('fontSize') ?? 24,
+      // الحجم القديم 24 كان كبيرًا: يصير 20 مرة واحدة، ثم يبقى ما يختاره المستخدم
+      fontSize: (p.getBool('fontV2') ?? false) ? (p.getDouble('fontSize') ?? 20) : math.min(p.getDouble('fontSize') ?? 20, 20),
       theme: p.getString('theme') ?? 'system',
       showSrcLive: p.getBool('showSrcLive') ?? false,
       keepScreenOn: p.getBool('keepScreenOn') ?? true,
@@ -160,6 +163,7 @@ class AppSettings {
     await p.setString('uiLang', uiLang);
     await p.setBool('firstRunDone', true);
     await p.setDouble('fontSize', fontSize);
+    await p.setBool('fontV2', true);
     await p.setString('theme', theme);
     await p.setBool('showSrcLive', showSrcLive);
     await p.setBool('keepScreenOn', keepScreenOn);

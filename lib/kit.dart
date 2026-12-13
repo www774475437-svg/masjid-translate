@@ -703,3 +703,156 @@ class SoftBackdrop extends StatelessWidget {
     );
   }
 }
+
+/// خيار في قائمة الأزرار الزجاجية.
+class GlassAction {
+  final String key;
+  final IconData icon;
+  final String label;
+  final bool danger;
+  const GlassAction(this.key, this.icon, this.label, {this.danger = false});
+}
+
+/// قائمة زجاجية شفافة تدخل من اليمين بانتقال ناعم، وما خلفها يظهر مموّهًا.
+/// تُستعمل لكل قوائم «المزيد» في التطبيق حتى تبقى كلها بشكل واحد.
+Future<String?> showGlassActions(BuildContext context, {String? title, required List<GlassAction> items}) {
+  HapticFeedback.selectionClick();
+  return showGeneralDialog<String>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'close',
+    barrierColor: Colors.black.withValues(alpha: isDark(context) ? 0.35 : 0.12),
+    transitionDuration: const Duration(milliseconds: 340),
+    pageBuilder: (ctx, _, __) => _GlassActionsPanel(title: title, items: items),
+    transitionBuilder: (ctx, anim, _, child) {
+      final c = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+      return BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8 * anim.value, sigmaY: 8 * anim.value),
+        child: FadeTransition(
+          opacity: c,
+          child: SlideTransition(
+            position: Tween(begin: const Offset(0.45, 0), end: Offset.zero).animate(c),
+            child: child,
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _GlassActionsPanel extends StatelessWidget {
+  final String? title;
+  final List<GlassAction> items;
+  const _GlassActionsPanel({this.title, required this.items});
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    const red = Color(0xFFB3261E);
+    return SafeArea(
+      child: Align(
+        alignment: Alignment.topRight,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 58, 12, 12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 300),
+            child: Glass(
+              radius: 26,
+              tint: 0.85,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (title != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 6),
+                      child: Text(title!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
+                    ),
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0 && items[i].danger)
+                      Divider(height: 10, indent: 16, endIndent: 16, color: cs.outlineVariant.withValues(alpha: 0.5)),
+                    InkWell(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        Navigator.of(context).pop(items[i].key);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                        child: Row(children: [
+                          Icon(items[i].icon, size: 21, color: items[i].danger ? red : accentOf(context)),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(items[i].label,
+                                style: TextStyle(
+                                    fontSize: 15, fontWeight: FontWeight.w700, color: items[i].danger ? red : cs.onSurface)),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  ],
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// تكبير النص وتصغيره بإصبعين (قرصة)، دون أن يتعطل التمرير بإصبع واحد.
+class PinchToResize extends StatefulWidget {
+  final Widget child;
+  final double value, min, max;
+  final ValueChanged<double> onChanged;
+  final VoidCallback? onEnd;
+  const PinchToResize(
+      {super.key, required this.child, required this.value, required this.onChanged, this.onEnd, this.min = 14, this.max = 40});
+  @override
+  State<PinchToResize> createState() => _PinchToResizeState();
+}
+
+class _PinchToResizeState extends State<PinchToResize> {
+  final _pts = <int, Offset>{};
+  double? _startDist, _startValue;
+
+  double get _dist {
+    final p = _pts.values.toList();
+    return (p[0] - p[1]).distance;
+  }
+
+  void _down(PointerDownEvent e) {
+    _pts[e.pointer] = e.position;
+    if (_pts.length == 2) {
+      _startDist = _dist;
+      _startValue = widget.value;
+    }
+  }
+
+  void _move(PointerMoveEvent e) {
+    if (!_pts.containsKey(e.pointer)) return;
+    _pts[e.pointer] = e.position;
+    if (_pts.length == 2 && _startDist != null && _startDist! > 20) {
+      final v = (_startValue! * (_dist / _startDist!)).clamp(widget.min, widget.max).roundToDouble();
+      if (v != widget.value) widget.onChanged(v);
+    }
+  }
+
+  void _up(PointerEvent e) {
+    _pts.remove(e.pointer);
+    if (_pts.length < 2 && _startDist != null) {
+      _startDist = null;
+      widget.onEnd?.call();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: _down,
+        onPointerMove: _move,
+        onPointerUp: _up,
+        onPointerCancel: _up,
+        child: widget.child,
+      );
+}

@@ -186,9 +186,27 @@ class DeepgramRecognizer extends Recognizer {
     return (rms * 7).clamp(0.0, 1.0);
   }
 
+  /// لغات نموذج Nova-3 (الأدق). غيرها يعمل بـ Nova-2، وإن رفض Nova-3 الاتصال نرجع إلى Nova-2 تلقائيًا.
+  static const _nova3 = {'en', 'ar', 'es', 'fr', 'de', 'it', 'ru', 'ja', 'hi', 'tr', 'id', 'ur', 'fa', 'bn', 'ms', 'zh'};
+  bool _nova2Only = false;
+
+  /// كلمات المساجد والخطب، يُعطاها المحرّك حتى يسمعها صحيحة ولا يخلطها بكلمات تشبهها.
+  static const _termsAr = [
+    'الله', 'سبحانه وتعالى', 'صلى الله عليه وسلم', 'رضي الله عنه', 'رحمه الله', 'القرآن', 'السنة', 'الحديث',
+    'الصلاة', 'الزكاة', 'الصيام', 'الحج', 'العمرة', 'رمضان', 'الجمعة', 'الخطبة', 'التوحيد', 'الإيمان', 'الإسلام',
+    'التقوى', 'الجنة', 'النار', 'الآخرة', 'المسلمين', 'الصحابة', 'الأنبياء', 'إن شاء الله', 'الحمد لله',
+    'أستغفر الله', 'بسم الله الرحمن الرحيم', 'أما بعد', 'عباد الله', 'أيها المسلمون',
+  ];
+  static const _termsEn = [
+    'Allah', 'Prophet Muhammad', 'Quran', 'Sunnah', 'Hadith', 'Salah', 'Zakat', 'Ramadan', 'Hajj', 'Umrah',
+    "Jumu'ah", 'Khutbah', 'Tawhid', 'Iman', 'Taqwa', 'Jannah', 'Akhirah', 'Sahabah', 'Insha Allah',
+    'Alhamdulillah', 'SubhanAllah', 'Astaghfirullah', 'Bismillah', 'Ummah', 'Masjid', 'Imam', 'Dua',
+  ];
+
   Future<void> _connect() async {
-    final q = {
-      'model': lang.code == 'en' ? 'nova-3' : 'nova-2',
+    final nova3 = !_nova2Only && _nova3.contains(lang.code);
+    final q = <String, dynamic>{
+      'model': nova3 ? 'nova-3' : 'nova-2',
       'language': lang.deepgramCode ?? 'en',
       'punctuate': 'true',
       'smart_format': 'true',
@@ -199,6 +217,9 @@ class DeepgramRecognizer extends Recognizer {
       'sample_rate': '16000',
       'channels': '1',
     };
+    if (nova3 && (lang.code == 'ar' || lang.code == 'en')) {
+      q['keyterm'] = lang.code == 'ar' ? _termsAr : _termsEn;
+    }
     final uri = Uri.https('api.deepgram.com', '/v1/listen', q)
         .replace(scheme: 'wss');
     try {
@@ -213,6 +234,12 @@ class DeepgramRecognizer extends Recognizer {
         if (_active) _reconnect();
       });
     } catch (e) {
+      // إن رفض Nova-3 هذه اللغة أو الكلمات، نعيد المحاولة بـ Nova-2 دون أن يشعر المستخدم
+      if (nova3) {
+        _nova2Only = true;
+        if (_active) await _connect();
+        return;
+      }
       onError?.call(t('errDeepgram'));
       if (_active) _reconnect();
     }

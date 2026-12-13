@@ -73,73 +73,89 @@ class _VoiceOrbState extends State<VoiceOrb> with SingleTickerProviderStateMixin
       );
 }
 
+/// كرة هادئة واضحة: دائرة زرقاء صافية بلمعة زجاجية، وخلفها هالة ناعمة،
+/// وحلقات رقيقة تخرج منها وتتلاشى كلما تكلّم المتكلم. لا ألوان تدور ولا كتل تسبح.
 class _OrbPainter extends CustomPainter {
   final double t, amp;
   final bool active;
   _OrbPainter(this.t, this.amp, this.active);
 
+  static const _top = Color(0xFF6FA3FF);
+  static const _bottom = Color(0xFF2E62D9);
+
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
-    final breathe = 0.5 + 0.5 * math.sin(t * 1.6);
-    final r = size.width / 2 * (0.66 + 0.06 * breathe + 0.22 * amp);
+    final full = size.width / 2;
+    final breathe = 0.5 + 0.5 * math.sin(t * 1.3);
+    final r = full * (0.56 + 0.025 * breathe + 0.08 * amp);
 
-    // هالة خارجية ناعمة
+    // هالة ناعمة في الخلف (أزرق مع لمسة بنفسجية خفيفة)
     canvas.drawCircle(
       c,
-      r * 1.18,
+      full * 0.98,
       Paint()
         ..shader = RadialGradient(colors: [
-          kAura[1].withValues(alpha: active ? 0.30 + 0.25 * amp : 0.14),
-          kAura[3].withValues(alpha: 0),
-        ]).createShader(Rect.fromCircle(center: c, radius: r * 1.18))
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.22),
+          _top.withValues(alpha: active ? 0.30 + 0.22 * amp : 0.12),
+          kAura[1].withValues(alpha: active ? 0.10 + 0.08 * amp : 0.04),
+          kAura[1].withValues(alpha: 0),
+        ], stops: const [0.35, 0.7, 1]).createShader(Rect.fromCircle(center: c, radius: full * 0.98)),
     );
 
-    final orb = Path()..addOval(Rect.fromCircle(center: c, radius: r));
-    canvas.save();
-    canvas.clipPath(orb);
-    // الأساس
-    canvas.drawCircle(
-        c,
-        r,
-        Paint()
-          ..shader = SweepGradient(
-            colors: [...kAura, kAura.first],
-            transform: GradientRotation(t * 0.6),
-          ).createShader(Rect.fromCircle(center: c, radius: r)));
-    // كتل لونية تسبح داخل الكرة
-    final speed = 0.7 + 1.6 * amp;
-    for (var i = 0; i < kAura.length; i++) {
-      final ph = i * 1.37;
-      final p = c +
-          Offset(math.cos(t * speed * (0.8 + i * 0.13) + ph), math.sin(t * speed * (0.9 + i * 0.11) + ph * 1.3)) *
-              (r * (0.42 + 0.12 * amp));
-      canvas.drawCircle(
-        p,
-        r * (0.62 + 0.1 * math.sin(t * 2 + ph)),
-        Paint()
-          ..color = kAura[(i + 2) % kAura.length].withValues(alpha: 0.85)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.34),
-      );
+    // حلقات تخرج من الكرة وتتلاشى، أسرع وأوضح مع الصوت
+    if (active) {
+      for (var i = 0; i < 3; i++) {
+        final ph = ((t * (0.35 + 0.45 * amp)) + i / 3) % 1.0;
+        final rr = r + (full - r) * ph;
+        canvas.drawCircle(
+          c,
+          rr,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = math.max(1.0, full * 0.018)
+            ..color = _top.withValues(alpha: (1 - ph) * (0.18 + 0.5 * amp)),
+        );
+      }
     }
-    // لمعة زجاجية
+
+    // الكرة نفسها: لون واحد متدرّج من الأعلى إلى الأسفل
+    final rect = Rect.fromCircle(center: c, radius: r);
     canvas.drawCircle(
-      c + Offset(-r * 0.32, -r * 0.38),
-      r * 0.55,
+      c + Offset(0, r * 0.10),
+      r,
       Paint()
-        ..shader = RadialGradient(colors: [Colors.white.withValues(alpha: 0.55), Colors.white.withValues(alpha: 0)])
-            .createShader(Rect.fromCircle(center: c + Offset(-r * 0.32, -r * 0.38), radius: r * 0.55)),
+        ..color = _bottom.withValues(alpha: active ? 0.28 : 0.14)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.18),
     );
-    canvas.restore();
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: active ? const [_top, _bottom] : const [Color(0xFF9DB4DA), Color(0xFF6F86B3)],
+        ).createShader(rect),
+    );
+    // لمعة زجاجية في الأعلى
+    final hl = Rect.fromCenter(center: c + Offset(0, -r * 0.42), width: r * 1.25, height: r * 0.72);
+    canvas.drawOval(
+      hl,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white.withValues(alpha: 0.55), Colors.white.withValues(alpha: 0)],
+        ).createShader(hl),
+    );
     // حافة رقيقة
     canvas.drawCircle(
         c,
         r,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2
-          ..color = Colors.white.withValues(alpha: 0.45));
+          ..strokeWidth = math.max(1.0, r * 0.03)
+          ..color = Colors.white.withValues(alpha: 0.6));
   }
 
   @override
@@ -183,25 +199,27 @@ class _EdgePainter extends CustomPainter {
     final rr = RRect.fromRectAndRadius(rect.deflate(1), Radius.circular(radius));
     final shader = SweepGradient(
       colors: [...kAura, kAura.first],
-      transform: GradientRotation(t * 0.9),
+      transform: GradientRotation(t * 0.22),
     ).createShader(rect);
     // التوهّج العريض
     canvas.drawRRect(
       rr,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 10 + 26 * amp
+        ..strokeWidth = 8 + 18 * amp
         ..shader = shader
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 16 + 22 * amp),
+        ..color = Colors.white.withValues(alpha: 0.55 + 0.35 * amp)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 18 + 18 * amp),
     );
     // الخط الواضح
     canvas.drawRRect(
       rr,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5 + 2 * amp
+        ..strokeWidth = 1.5 + 1.5 * amp
         ..shader = shader
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+        ..color = Colors.white.withValues(alpha: 0.7)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
     );
   }
 
@@ -240,7 +258,7 @@ class _FramePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final rr = RRect.fromRectAndRadius(rect, Radius.circular(radius));
-    final shader = SweepGradient(colors: [...kAura, kAura.first], transform: GradientRotation(t * 0.8)).createShader(rect);
+    final shader = SweepGradient(colors: [...kAura, kAura.first], transform: GradientRotation(t * 0.2)).createShader(rect);
     canvas.drawRRect(
         rr,
         Paint()
