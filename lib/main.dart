@@ -6,6 +6,7 @@ import 'demo.dart';
 import 'i18n.dart';
 import 'kit.dart';
 import 'pages.dart';
+import 'pro.dart';
 import 'settings.dart';
 
 /// يتغيّر كلما تغيّرت الإعدادات، فيعاد رسم التطبيق (اللغة والمظهر وحجم الخط…).
@@ -16,6 +17,8 @@ Future<void> main() async {
   await loadDemo();
   final settings = await AppSettings.load(firstPair: I18n.defaultPair());
   I18n.apply(settings);
+  await Pro.I.load();
+  Pro.I.connect(); // في الخلفية: سعر الاشتراك وحالته من المتجر
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(MasjidApp(settings: settings));
 }

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
@@ -9,16 +10,19 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'demo.dart';
+import 'glow.dart';
 import 'i18n.dart';
 import 'kit.dart';
 import 'live_controller.dart';
 import 'models.dart';
+import 'paywall.dart';
+import 'pro.dart';
 import 'quran.dart';
 import 'verse_ui.dart';
 import 'settings.dart';
 import 'translator.dart';
 
-const kAppVersion = '1.3.0';
+const kAppVersion = '1.4.0';
 
 /// المحاضرات المحفوظة، أو محاضرات العرض عند التصوير.
 Future<List<Session>> loadSessions(AppSettings st) async =>
@@ -73,6 +77,17 @@ class _RootShellState extends State<RootShell> {
   }
 
   Future<void> _startLive() async {
+    final st = widget.settings;
+    // المحرّك الأقوى بعد انتهاء الساعة المجانية: صفحة الاشتراك أولًا
+    if (st.wantsStrong && st.metered && !Pro.I.canUse) {
+      final r = await openPaywall(context);
+      if (!mounted || r == null) return;
+      if (r == 'standard') {
+        st.setStrong(false);
+        await st.save();
+        setState(() {});
+      }
+    }
     final s = await Navigator.of(context).push<Session>(MaterialPageRoute(
       fullscreenDialog: true,
       builder: (_) => LivePage(settings: widget.settings),
@@ -90,14 +105,15 @@ class _RootShellState extends State<RootShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true,
-      body: IndexedStack(index: _tab, children: [
+      backgroundColor: Colors.transparent,
+      body: SoftBackdrop(child: IndexedStack(index: _tab, children: [
         StartTab(settings: widget.settings, onStart: _startLive, onOpenHistory: () => _go(1)),
         HistoryTab(key: _historyKey, settings: widget.settings),
         SettingsTab(settings: widget.settings, onChanged: () {
           widget.onSettingsChanged();
           setState(() {});
         }),
-      ]),
+      ])),
       bottomNavigationBar: NavBar(
         selected: _tab,
         onTap: _go,
@@ -147,7 +163,18 @@ class _StartTabState extends State<StartTab> {
   @override
   void initState() {
     super.initState();
+    Pro.I.addListener(_onPro);
     _load();
+  }
+
+  void _onPro() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    Pro.I.removeListener(_onPro);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -205,18 +232,7 @@ class _StartTabState extends State<StartTab> {
               ]),
             ),
           ),
-          GroupCard(title: t('currentSetup'), children: [
-            GroupTile(
-              icon: Icons.graphic_eq_rounded,
-              title: t('speechRecognition'),
-              subtitle: st.usesDeepgram ? t('deepgramHigh') : t('deviceEngineFree'),
-            ),
-            GroupTile(
-              icon: Icons.g_translate_rounded,
-              title: t('translation'),
-              subtitle: st.usesGemini ? t('geminiSmart') : t('deviceTranslate'),
-            ),
-          ]),
+          EngineChoice(settings: st, onChanged: () => setState(() {})),
           if (_last != null)
             GroupCard(title: t('lastLecture'), children: [
               GroupTile(
@@ -534,10 +550,10 @@ class _LivePageState extends State<LivePage> {
           // الترجمة
           Positioned.fill(
             child: empty
-                ? _ListeningEmpty(preparing: _preparing, paused: _c.paused, error: _c.error)
+                ? _ListeningEmpty(preparing: _preparing, paused: _c.paused, error: _c.error, level: _c.level)
                 : ListView.builder(
                     controller: _scroll,
-                    padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 96, 16, 170),
+                    padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 96, 16, 200),
                     itemCount: segs.length + (hasPending ? 1 : 0),
                     itemBuilder: (_, i) {
                       if (i == segs.length) {
@@ -549,6 +565,7 @@ class _LivePageState extends State<LivePage> {
                           rtlOut: st.target.rtl,
                           rtlSrc: st.lang.rtl,
                           current: true,
+                          level: _c.level,
                         );
                       }
                       final s = segs[i];
@@ -639,7 +656,7 @@ class _LivePageState extends State<LivePage> {
           // زر النزول إلى الأحدث
           if (!_follow && !empty)
             Positioned(
-              bottom: 112,
+              bottom: MediaQuery.paddingOf(context).bottom + 146,
               left: 0,
               right: 0,
               child: Center(
@@ -663,6 +680,20 @@ class _LivePageState extends State<LivePage> {
                     ),
                   ),
                 ),
+              ),
+            ),
+          // توهّج ملوّن حول أطراف الشاشة أثناء الاستماع، يقوى مع صوت المتكلم
+          Positioned.fill(
+            child: EdgeGlow(active: _c.running && !_c.paused && !_preparing, level: _c.level),
+          ),
+          // كرة صوت صغيرة فوق الأزرار حين تظهر الترجمة
+          if (!empty)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: MediaQuery.paddingOf(context).bottom + 82,
+              child: IgnorePointer(
+                child: Center(child: VoiceOrb(size: 52, level: _c.level, active: _c.running && !_c.paused)),
               ),
             ),
           // الأزرار السفلية
@@ -709,8 +740,10 @@ class _LiveCard extends StatelessWidget {
   final bool rtlOut, rtlSrc;
   final List<int>? q; // الآية التي قرأها المحاضر إن وُجدت
   final bool arabicTarget;
+  final ValueListenable<double>? level;
   const _LiveCard(
       {required this.ar,
+      this.level,
       required this.src,
       required this.fontSize,
       required this.showSrc,
@@ -725,21 +758,7 @@ class _LiveCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final dark = isDark(context);
     final waiting = ar.isEmpty || ar == '…';
-    return AnimatedOpacity(
-      opacity: faded ? 0.72 : 1,
-      duration: const Duration(milliseconds: 400),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-        decoration: BoxDecoration(
-          color: cs.surface,
-          borderRadius: BorderRadius.circular(22),
-          border: current ? Border.all(color: accentOf(context).withValues(alpha: 0.55), width: 1.4) : null,
-          boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: dark ? 0 : (current ? 0.08 : 0.04)), blurRadius: 14, offset: const Offset(0, 4))
-          ],
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (current)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
@@ -770,12 +789,12 @@ class _LiveCard extends StatelessWidget {
                   fontSize: fontSize,
                   height: 1.65,
                   fontWeight: FontWeight.w600,
-                  color: current ? cs.onSurface.withValues(alpha: 0.78) : cs.onSurface,
+                  color: cs.onSurface,
                 ),
               ),
               ),
             ),
-          if (showSrc && src.isNotEmpty) ...[
+          if ((showSrc || current) && src.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(src,
                 textAlign: rtlSrc ? TextAlign.right : TextAlign.left,
@@ -783,7 +802,29 @@ class _LiveCard extends StatelessWidget {
                 style: TextStyle(fontFamily: fontFor(src), fontSize: math.max(13, fontSize * 0.58), height: 1.5, color: cs.onSurfaceVariant)),
           ],
           if (q != null) VerseBlock(q: q!, arabicTarget: arabicTarget, fontSize: fontSize),
-        ]),
+        ]);
+    const pad = EdgeInsets.fromLTRB(18, 14, 18, 14);
+    if (current) {
+      // ما يُقال الآن: إطار بألوان متدرجة يدور وينبض مع الصوت
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10, top: 4),
+        child: AuraFrame(fill: cs.surface, radius: 24, level: level, child: Padding(padding: pad, child: content)),
+      );
+    }
+    return AnimatedOpacity(
+      opacity: faded ? 0.72 : 1,
+      duration: const Duration(milliseconds: 400),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: pad,
+        decoration: BoxDecoration(
+          color: cs.surface,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: dark ? 0 : 0.04), blurRadius: 14, offset: const Offset(0, 4))
+          ],
+        ),
+        child: content,
       ),
     );
   }
@@ -905,55 +946,28 @@ class _TextSizeButton extends StatelessWidget {
 class _ListeningEmpty extends StatefulWidget {
   final bool preparing, paused;
   final String? error;
-  const _ListeningEmpty({required this.preparing, required this.paused, this.error});
+  final ValueListenable<double>? level;
+  const _ListeningEmpty({required this.preparing, required this.paused, this.error, this.level});
   @override
   State<_ListeningEmpty> createState() => _ListeningEmptyState();
 }
 
-class _ListeningEmptyState extends State<_ListeningEmpty> with SingleTickerProviderStateMixin {
-  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat();
-  @override
-  void dispose() {
-    _a.dispose();
-    super.dispose();
-  }
-
+class _ListeningEmptyState extends State<_ListeningEmpty> {
   @override
   Widget build(BuildContext context) {
-    final tone = accentOf(context);
     final cs = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
+          // كرة الصوت: تتنفّس وتنبض مع صوت المتكلم
           SizedBox(
-            width: 170,
-            height: 170,
-            child: AnimatedBuilder(
-              animation: _a,
-              builder: (_, __) => Stack(alignment: Alignment.center, children: [
-                for (var i = 0; i < 3; i++)
-                  Builder(builder: (_) {
-                    final t = (_a.value + i / 3) % 1;
-                    return Container(
-                      width: 70 + 100 * t,
-                      height: 70 + 100 * t,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: tone.withValues(alpha: (1 - t) * 0.35), width: 1.5),
-                      ),
-                    );
-                  }),
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(color: cs.surface, shape: BoxShape.circle, boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 16, offset: const Offset(0, 5))
-                  ]),
-                  child: Icon(widget.paused ? Icons.pause_rounded : Icons.mic_rounded, color: tone, size: 34),
-                ),
-              ]),
-            ),
+            width: 190,
+            height: 190,
+            child: Stack(alignment: Alignment.center, children: [
+              VoiceOrb(size: 190, level: widget.level, active: !widget.paused && !widget.preparing),
+              if (widget.paused) const Icon(Icons.pause_rounded, color: Colors.white, size: 44),
+            ]),
           ),
           const SizedBox(height: 18),
           Text(
@@ -1728,6 +1742,10 @@ class _SettingsTabState extends State<SettingsTab> {
       bottom: false,
       child: ListView(padding: const EdgeInsets.only(bottom: 130), children: [
         BigTitle(t('tabSettings')),
+        _ProCard(onChanged: () {
+          widget.onChanged();
+          setState(() {});
+        }),
         GroupCard(
           title: t('language'),
           footer: t('langFooter'),
@@ -1783,13 +1801,13 @@ class _SettingsTabState extends State<SettingsTab> {
             GroupTile(
               icon: Icons.graphic_eq_rounded,
               title: t('speechRecognition'),
-              subtitle: st.usesDeepgram ? 'Deepgram' : (st.engine == 'deepgram' && st.lang.deepgramCode == null ? t('phoneEngineNoDg', {'lang': langLabel(st.lang)}) : t('phoneEngine')),
+              subtitle: st.engine == 'deepgram' && st.lang.deepgramCode != null ? 'Deepgram' : (st.engine == 'deepgram' && st.lang.deepgramCode == null ? t('phoneEngineNoDg', {'lang': langLabel(st.lang)}) : t('phoneEngine')),
               onTap: () => _open(EnginePage(settings: st)),
             ),
             GroupTile(
               icon: Icons.g_translate_rounded,
               title: t('translation'),
-              subtitle: st.usesGemini ? 'Gemini' : t('deviceTranslate'),
+              subtitle: st.trEngine == 'gemini' ? 'Gemini' : t('deviceTranslate'),
               onTap: () => _open(TranslationPage(settings: st)),
             ),
           ],
@@ -1956,7 +1974,10 @@ class _EnginePageState extends State<EnginePage> {
         title: title,
         subtitle: sub,
         trailing: st.engine == value ? Icon(Icons.check_circle_rounded, color: accentOf(context)) : const SizedBox(width: 24),
-        onTap: () => setState(() => st.engine = value),
+        onTap: () async {
+          if (value == 'deepgram' && _key.text.trim().isEmpty && !await askPro(context)) return;
+          setState(() => st.engine = value);
+        },
       );
 
   @override
@@ -2010,7 +2031,10 @@ class _TranslationPageState extends State<TranslationPage> {
         title: title,
         subtitle: sub,
         trailing: st.trEngine == value ? Icon(Icons.check_circle_rounded, color: accentOf(context)) : const SizedBox(width: 24),
-        onTap: () => setState(() => st.trEngine = value),
+        onTap: () async {
+          if (value == 'gemini' && _key.text.trim().isEmpty && !await askPro(context)) return;
+          setState(() => st.trEngine = value);
+        },
       );
 
   @override
@@ -2048,4 +2072,199 @@ class _TranslationPageState extends State<TranslationPage> {
           ),
         ]),
       );
+}
+
+/// اختيار المحرّك في الصفحة الرئيسية: العادي (مجاني) أو الأقوى (باشتراك، وساعة مجانًا).
+class EngineChoice extends StatelessWidget {
+  final AppSettings settings;
+  final VoidCallback onChanged;
+  const EngineChoice({super.key, required this.settings, required this.onChanged});
+
+  Future<void> _pick(BuildContext context, bool strong) async {
+    final st = settings;
+    if (strong == st.wantsStrong) return;
+    if (strong && !Pro.I.subscribed) {
+      if (await openPaywall(context) != 'pro') return;
+    }
+    st.setStrong(strong);
+    await st.save();
+    onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strong = settings.wantsStrong;
+    final pro = Pro.I;
+    final muted = isDark(context) ? const Color(0xFFA7B6D1) : const Color(0xFF7A8499);
+    final strongSub = pro.subscribed
+        ? t('proActiveShort')
+        : pro.hasFree
+            ? t('freeMinLeft', {'n': pro.freeLeftMin})
+            : t('pricePerMonth', {'price': pro.price});
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+          child: Text(t('engine'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: muted)),
+        ),
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: _EngineCard(
+                selected: !strong,
+                icon: Icons.phone_iphone_rounded,
+                title: t('engineNormal'),
+                subtitle: t('engineNormalSub'),
+                onTap: () => _pick(context, false),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _EngineCard(
+                selected: strong,
+                strong: true,
+                icon: Icons.bolt_rounded,
+                title: t('engineStrong'),
+                subtitle: strongSub,
+                onTap: () => _pick(context, true),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class _EngineCard extends StatelessWidget {
+  final bool selected, strong;
+  final IconData icon;
+  final String title, subtitle;
+  final VoidCallback onTap;
+  const _EngineCard(
+      {required this.selected,
+      required this.icon,
+      required this.title,
+      required this.subtitle,
+      required this.onTap,
+      this.strong = false});
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final accent = accentOf(context);
+    final inner = Container(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(selected ? 20.5 : 22),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: strong ? kAuraGradient : null,
+              color: strong ? null : accent.withValues(alpha: 0.12),
+            ),
+            child: Icon(icon, size: 21, color: strong ? Colors.white : accent),
+          ),
+          const Spacer(),
+          AnimatedOpacity(
+            opacity: selected ? 1 : 0,
+            duration: const Duration(milliseconds: 200),
+            child: Icon(Icons.check_circle_rounded, color: accent, size: 22),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: cs.onSurface)),
+        const SizedBox(height: 2),
+        Text(subtitle, style: TextStyle(fontSize: 12.5, height: 1.45, color: cs.onSurfaceVariant)),
+      ]),
+    );
+    return Pulse(
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          padding: EdgeInsets.all(selected ? 1.5 : 0),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            gradient: selected ? (strong ? kAuraGradient : LinearGradient(colors: [accent, accent])) : null,
+            boxShadow: [
+              BoxShadow(
+                  color: (selected && strong ? kAura[1] : Colors.black).withValues(alpha: selected && strong ? 0.22 : 0.05),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6))
+            ],
+          ),
+          child: inner,
+        ),
+      ),
+    );
+  }
+}
+
+/// بطاقة الاشتراك في أعلى الإعدادات.
+class _ProCard extends StatelessWidget {
+  final VoidCallback onChanged;
+  const _ProCard({required this.onChanged});
+  @override
+  Widget build(BuildContext context) {
+    final pro = Pro.I;
+    final sub = pro.subscribed
+        ? t('proActive')
+        : pro.hasFree
+            ? t('freeMinLeft', {'n': pro.freeLeftMin})
+            : t('pricePerMonth', {'price': pro.price});
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+      child: Pulse(
+        child: GestureDetector(
+          onTap: () async {
+            HapticFeedback.selectionClick();
+            await openPaywall(context);
+            onChanged();
+          },
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF0B1A36), Color(0xFF173A7A), Color(0xFF3B2F8F)],
+              ),
+              boxShadow: [BoxShadow(color: kAura[1].withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 8))],
+            ),
+            child: Row(children: [
+              const VoiceOrb(size: 46),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Flexible(
+                      child: Text(t('proCardTitle'),
+                          style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800)),
+                    ),
+                    const SizedBox(width: 8),
+                    ProBadge(t('proName'), size: 11),
+                  ]),
+                  const SizedBox(height: 4),
+                  Text(sub, style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13)),
+                ]),
+              ),
+              Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                  color: Colors.white70),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }

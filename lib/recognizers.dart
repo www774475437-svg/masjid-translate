@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:record/record.dart';
@@ -16,6 +17,9 @@ abstract class Recognizer {
   void Function(String text)? onPartial; // الجملة وهي تُقال
   void Function(String text)? onFinal; // الجملة بعد اكتمالها
   void Function(String msg)? onError;
+
+  /// مستوى الصوت من 0 إلى 1 (لكرة الصوت والتوهّج).
+  void Function(double level)? onLevel;
 
   /// هل يسجّل هذا المحرك الصوت إلى ملف؟
   bool get records;
@@ -87,6 +91,7 @@ class DeviceRecognizer extends Recognizer {
         }
       },
       localeId: lang.sttLocale,
+      onSoundLevelChange: (l) => onLevel?.call(((l + 2) / 12).clamp(0.0, 1.0)),
       listenFor: const Duration(minutes: 10),
       pauseFor: const Duration(seconds: 8),
       listenOptions: SpeechListenOptions(
@@ -160,10 +165,25 @@ class DeepgramRecognizer extends Recognizer {
     ));
     _audioSub = stream.listen((chunk) {
       _wav?.add(chunk);
+      onLevel?.call(_rms(chunk));
       try {
         _ws?.sink.add(chunk);
       } catch (_) {}
     });
+  }
+
+  /// شدّة الصوت في هذه القطعة (PCM 16 بت).
+  static double _rms(Uint8List b) {
+    final n = b.length ~/ 2;
+    if (n == 0) return 0;
+    final d = ByteData.sublistView(b);
+    var sum = 0.0;
+    for (var i = 0; i < n; i += 4) {
+      final v = d.getInt16(i * 2, Endian.little) / 32768.0;
+      sum += v * v;
+    }
+    final rms = math.sqrt(sum / ((n + 3) ~/ 4));
+    return (rms * 7).clamp(0.0, 1.0);
   }
 
   Future<void> _connect() async {

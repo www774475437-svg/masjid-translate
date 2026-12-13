@@ -14,31 +14,31 @@ import 'i18n.dart';
 final _urdu = RegExp('[\u0679\u0688\u0691\u06BA\u06BE\u06C1\u06C3\u06D2\u06D3\u06D4]');
 String? fontFor(String text) => _urdu.hasMatch(text) ? 'System' : null;
 
-const kBrown = Color(0xFF8A5E24);
-const kBrownLight = Color(0xFFD2B27A);
-const kGold = Color(0xFFC9A24A);
-const kInk = Color(0xFF1F1B14);
+const kBrown = Color(0xFF1E5BD8); // الأزرق: لون التطبيق
+const kBrownLight = Color(0xFF8AB4FF);
+const kGold = Color(0xFF4F8CFF);
+const kInk = Color(0xFF0E1A2E);
 
 bool isDark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
 Color accentOf(BuildContext c) => isDark(c) ? kBrownLight : kBrown;
 
 ThemeData buildTheme(bool dark) {
-  final bg = dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
+  final bg = dark ? const Color(0xFF05070C) : const Color(0xFFF1F5FC);
   final accent = dark ? kBrownLight : kBrown;
   final scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF8A7A5E),
+    seedColor: const Color(0xFF3A6FD8),
     brightness: dark ? Brightness.dark : Brightness.light,
   ).copyWith(
     primary: accent,
     secondary: kGold,
     surface: dark ? const Color(0xFF151517) : Colors.white,
     surfaceContainerLowest: dark ? const Color(0xFF000000) : Colors.white,
-    surfaceContainerLow: dark ? const Color(0xFF0B0B0D) : const Color(0xFFF2F2F7),
+    surfaceContainerLow: dark ? const Color(0xFF0B0E14) : const Color(0xFFF1F5FC),
     surfaceContainer: dark ? const Color(0xFF111113) : const Color(0xFFEFEFF4),
     surfaceContainerHigh: dark ? const Color(0xFF17171A) : const Color(0xFFEAEAEF),
     surfaceContainerHighest: dark ? const Color(0xFF1E1E22) : const Color(0xFFE4E4EA),
     primaryContainer: accent.withValues(alpha: dark ? 0.30 : 0.16),
-    onPrimaryContainer: dark ? Colors.white : const Color(0xFF2A2318),
+    onPrimaryContainer: dark ? Colors.white : const Color(0xFF0E1F3D),
     outline: dark ? const Color(0xFF6C6C70) : const Color(0xFF8E8E93),
     outlineVariant: dark ? const Color(0xFF3A3A3C) : const Color(0xFFD1D1D6),
     onSurfaceVariant: dark ? const Color(0xFFB9B9BE) : const Color(0xFF5C5C61),
@@ -219,7 +219,7 @@ class SoftButton extends StatelessWidget {
             ? [color!.withValues(alpha: 0.95), color!.withValues(alpha: 0.82)]
             : (dark
                 ? [const Color(0xFFF6F4EF).withValues(alpha: 0.95), const Color(0xFFE6E2DA).withValues(alpha: 0.88)]
-                : [const Color(0xFF332B20).withValues(alpha: 0.93), kInk.withValues(alpha: 0.86)]);
+                : [const Color(0xFF16305E).withValues(alpha: 0.95), kInk.withValues(alpha: 0.86)]);
     final edge = soft
         ? (dark ? Colors.white.withValues(alpha: 0.18) : Colors.white.withValues(alpha: 0.95))
         : Colors.white.withValues(alpha: dark ? 0.55 : 0.16);
@@ -289,7 +289,7 @@ class _LensTabsState extends State<LensTabs> {
   Widget build(BuildContext context) {
     final dark = isDark(context);
     final tone = accentOf(context);
-    final idle = dark ? const Color(0xFFB9AE96) : const Color(0xFF6E6A62);
+    final idle = dark ? const Color(0xFFA7B6D1) : const Color(0xFF5F6B80);
     final n = widget.items.length;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final at = _drag ?? widget.selected;
@@ -590,7 +590,7 @@ class GroupCard extends StatelessWidget {
         items.add(Divider(height: 1, thickness: 0.6, indent: 60, endIndent: 16, color: dark ? Colors.white10 : const Color(0x1A000000)));
       }
     }
-    final muted = dark ? const Color(0xFFB9AE96) : const Color(0xFF8C8577);
+    final muted = dark ? const Color(0xFFA7B6D1) : const Color(0xFF7A8499);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -679,4 +679,27 @@ class KitPage extends StatelessWidget {
         ),
         body: body,
       );
+}
+
+/// خلفية الصفحات الرئيسية: أبيض يميل قليلًا إلى الأزرق من الأعلى.
+class SoftBackdrop extends StatelessWidget {
+  final Widget child;
+  const SoftBackdrop({super.key, required this.child});
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDark(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: dark
+              ? const [Color(0xFF0C1526), Color(0xFF05070C), Color(0xFF05070C)]
+              : const [Color(0xFFDDE8FD), Color(0xFFF1F5FC), Color(0xFFF7F9FD)],
+          stops: const [0, 0.45, 1],
+        ),
+      ),
+      child: child,
+    );
+  }
 }

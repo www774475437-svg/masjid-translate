@@ -1,4 +1,4 @@
-"""يرسم أيقونة «ترجمة المسجد»: مسجد عاجي على خلفية ذهبية مائلة إلى الرمادي.
+"""يرسم أيقونة «ترجمة المسجد»: مسجد عاجي داخل فقاعة كلام زرقاء.
 يُشغَّل مرة واحدة وتُحفظ النتيجة في assets/icon.png."""
 import math
 import sys
@@ -152,21 +152,21 @@ def build(path):
     # الخلفية: أبيض دافئ إلى رمادي فاتح جدًا
     g = Image.new('RGB', (1, 256))
     for y in range(256):
-        g.putpixel((0, y), lerp((252, 251, 248), (232, 229, 222), y / 255))
+        g.putpixel((0, y), lerp((253, 254, 255), (222, 232, 249), y / 255))
     canvas = g.resize(big, Image.BICUBIC).convert('RGBA')
 
     # البطاقة الخلفية (الترجمة)
-    back = _rounded(big, [43 * u, 17 * u, 88 * u, 70 * u], 9 * u, (226, 222, 213, 255))
+    back = _rounded(big, [43 * u, 17 * u, 88 * u, 70 * u], 9 * u, (228, 235, 247, 255))
     canvas.alpha_composite(_shadow(back, 2.5 * u, (0, int(1.2 * u)), 0.30))
     canvas.alpha_composite(back)
     d = ImageDraw.Draw(canvas)
-    ink = (110, 101, 84, 255)
+    ink = (46, 72, 120, 255)
     f_ar = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', int(17 * u))
     f_en = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', int(15 * u))
     d.text((76 * u, 33 * u), 'A', font=f_en, fill=ink, anchor='mm')
     d.text((74 * u, 53 * u), '\u0639', font=f_ar, fill=ink, anchor='mm')
 
-    # فقاعة الكلام الأمامية بلون ذهبي مائل إلى الرمادي
+    # فقاعة الكلام الأمامية باللون الأزرق
     bub = Image.new('RGBA', big, (0, 0, 0, 0))
     mask = Image.new('L', big, 0)
     md = ImageDraw.Draw(mask)
@@ -174,7 +174,7 @@ def build(path):
     md.polygon([(19 * u, 74 * u), (33 * u, 77 * u), (17 * u, 89 * u)], fill=255)  # ذيل الفقاعة
     grad = Image.new('RGB', (1, 256))
     for y in range(256):
-        grad.putpixel((0, y), lerp((196, 180, 140), (134, 121, 92), y / 255))
+        grad.putpixel((0, y), lerp((86, 146, 255), (24, 82, 204), y / 255))
     grad = grad.resize(big, Image.BICUBIC)
     bub.paste(grad, (0, 0), mask)
     canvas.alpha_composite(_shadow(bub, 3 * u, (0, int(1.6 * u)), 0.45))

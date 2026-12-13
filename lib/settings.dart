@@ -1,6 +1,8 @@
 import 'package:google_mlkit_translation/google_mlkit_translation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'pro.dart';
+
 /// لغة يمكن أن تكون لغة المحاضر أو لغة الترجمة.
 class SourceLang {
   final String code; // رمز داخلي
@@ -71,8 +73,8 @@ class AppSettings {
   bool quranDetect;
 
   AppSettings({
-    this.engine = 'deepgram',
-    this.trEngine = 'gemini',
+    this.engine = 'device',
+    this.trEngine = 'device',
     this.deepgramKey = '',
     this.geminiKey = '',
     this.sourceLang = 'en',
@@ -90,8 +92,24 @@ class AppSettings {
   SourceLang get target => langOf(targetLang);
 
   /// المحرّك القوي يعمل بلا مفتاح (عبر خادم التطبيق)، أو بمفتاح المستخدم إن وضعه.
-  bool get usesDeepgram => engine == 'deepgram' && lang.deepgramCode != null;
-  bool get usesGemini => trEngine == 'gemini';
+  /// بلا مفتاح شخصي: للمشترك، أو ما بقي من الساعة المجانية، أو حتى نهاية المحاضرة الجارية.
+  bool get usesDeepgram =>
+      engine == 'deepgram' && lang.deepgramCode != null && (deepgramKey.trim().isNotEmpty || _proOk);
+  bool get usesGemini => trEngine == 'gemini' && (geminiKey.trim().isNotEmpty || _proOk);
+  bool get _proOk => Pro.I.canUse || Pro.I.lectureGrace;
+
+  /// اختار المستخدم المحرّك الأقوى (Deepgram أو Gemini).
+  bool get wantsStrong => engine == 'deepgram' || trEngine == 'gemini';
+
+  /// يُحسب وقته من الساعة المجانية: الأقوى بلا مفتاح شخصي.
+  bool get metered =>
+      (engine == 'deepgram' && lang.deepgramCode != null && deepgramKey.trim().isEmpty) ||
+      (trEngine == 'gemini' && geminiKey.trim().isEmpty);
+
+  void setStrong(bool on) {
+    engine = on ? 'deepgram' : 'device';
+    trEngine = on ? 'gemini' : 'device';
+  }
 
   void swap() {
     final t = sourceLang;
@@ -114,8 +132,8 @@ class AppSettings {
 
   static Future<AppSettings> _read(SharedPreferences p) async {
     return AppSettings(
-      engine: p.getString('engine2') ?? 'deepgram',
-      trEngine: p.getString('trEngine') ?? 'gemini',
+      engine: p.getString('engine3') ?? 'device',
+      trEngine: p.getString('trEngine3') ?? 'device',
       deepgramKey: p.getString('deepgramKey') ?? '',
       geminiKey: p.getString('geminiKey') ?? '',
       sourceLang: p.getString('sourceLang') ?? 'en',
@@ -132,8 +150,8 @@ class AppSettings {
 
   Future<void> save() async {
     final p = await SharedPreferences.getInstance();
-    await p.setString('engine2', engine);
-    await p.setString('trEngine', trEngine);
+    await p.setString('engine3', engine);
+    await p.setString('trEngine3', trEngine);
     await p.setString('deepgramKey', deepgramKey.trim());
     await p.setString('geminiKey', geminiKey.trim());
     await p.setString('sourceLang', sourceLang);

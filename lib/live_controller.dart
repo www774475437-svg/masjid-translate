@@ -7,6 +7,7 @@ import 'cloud.dart';
 import 'demo.dart';
 import 'i18n.dart';
 import 'models.dart';
+import 'pro.dart';
 import 'quran.dart';
 import 'recognizers.dart';
 import 'settings.dart';
@@ -29,6 +30,12 @@ class LiveController extends ChangeNotifier {
   String? error;
   bool running = false;
 
+  /// مستوى صوت المتكلم الآن (0..1)، لكرة الصوت والتوهّج حول الشاشة.
+  final level = ValueNotifier<double>(0);
+
+  /// هل يُحسب وقت هذه المحاضرة من الساعة المجانية للمحرّك الأقوى؟
+  bool _metered = false;
+
   /// إيقاف مؤقت: يتجاهل الكلام حتى يُستأنف (والتسجيل الصوتي مستمر).
   bool paused = false;
   bool get recordsAudio => _rec?.records ?? false;
@@ -50,6 +57,9 @@ class LiveController extends ChangeNotifier {
 
   Future<void> start() async {
     error = null;
+    // المحرّك الأقوى: إن كان مسموحًا عند البدء يكمل حتى نهاية المحاضرة
+    Pro.I.lectureGrace = Pro.I.canUse;
+    _metered = settings.metered && Pro.I.lectureGrace && !Pro.I.subscribed;
     if (settings.quranDetect) unawaited(Quran.I.load().catchError((_) {})); // يُحمَّل في الخلفية
     final now = DateTime.now();
     final s = Session(
@@ -77,12 +87,16 @@ class LiveController extends ChangeNotifier {
       error = m;
       notifyListeners();
     };
+    rec.onLevel = (v) => level.value = paused ? 0 : v;
     _rec = rec;
     running = true;
     _watch
       ..reset()
       ..start();
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) => notifyListeners());
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (_metered && !paused) Pro.I.addUsage(1000);
+      notifyListeners();
+    });
     if (settings.keepScreenOn) WakelockPlus.enable(); // تبقى الشاشة مضيئة
     notifyListeners();
     final path = settings.recordAudio
@@ -123,6 +137,7 @@ class LiveController extends ChangeNotifier {
         pendingSrc = words.take(w).join(' ');
         final k = (tw.length * w / words.length).ceil();
         pendingAr = w < 3 ? '' : tw.take(k).join(' ');
+        level.value = 0.35 + 0.6 * ((w * 7919) % 10) / 10;
         notifyListeners();
         await Future.delayed(Duration(milliseconds: fast ? 30 : 290));
       }
@@ -168,6 +183,7 @@ class LiveController extends ChangeNotifier {
   void togglePause() {
     paused = !paused;
     if (paused) {
+      level.value = 0;
       _flushPending();
       _watch.stop();
     } else {
@@ -348,8 +364,11 @@ class LiveController extends ChangeNotifier {
     _watch.stop();
     notifyListeners();
     await _rec?.stop();
+    level.value = 0;
     _flushPending();
     await _queue;
+    Pro.I.lectureGrace = false;
+    await Pro.I.flush();
     final s = session;
     if (s != null) {
       s.durationMs = elapsedMs;
@@ -367,6 +386,7 @@ class LiveController extends ChangeNotifier {
     _silence?.cancel();
     _liveTr?.cancel();
     _tr.dispose();
+    Pro.I.lectureGrace = false;
     WakelockPlus.disable();
     super.dispose();
   }
