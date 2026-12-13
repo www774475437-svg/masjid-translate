@@ -32,7 +32,7 @@ dependencies:
   latlong2: ^0.9.1
   flutter_local_notifications: ^18.0.1
   timezone: ^0.10.0
-  flutter_timezone: ^3.0.1
+  flutter_timezone: ^4.1.1
   file_picker: ^8.1.2
   masjid_live:
     path: packages/masjid_live
