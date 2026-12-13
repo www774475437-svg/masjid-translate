@@ -8,9 +8,10 @@ import 'pro.dart';
 
 /// يفتح صفحة «المحرّك الأقوى». يعيد:
 /// 'pro' = يستعمل الأقوى (مشترك أو بقي له وقت مجاني)، 'standard' = اختار العادي، null = أغلق.
-Future<String?> openPaywall(BuildContext context) {
+Future<String?> openPaywall(BuildContext context, {bool welcome = false}) {
   HapticFeedback.lightImpact();
-  return Navigator.of(context).push<String>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const PaywallPage()));
+  return Navigator.of(context)
+      .push<String>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => PaywallPage(welcome: welcome)));
 }
 
 /// قبل اختيار المحرّك الأقوى: المشترك يمرّ مباشرة، وغيره يرى صفحة الاشتراك.
@@ -20,7 +21,9 @@ Future<bool> askPro(BuildContext context) async {
 }
 
 class PaywallPage extends StatefulWidget {
-  const PaywallPage({super.key});
+  /// تُفتح في آخر صفحات الترحيب.
+  final bool welcome;
+  const PaywallPage({super.key, this.welcome = false});
   @override
   State<PaywallPage> createState() => _PaywallPageState();
 }
@@ -103,7 +106,11 @@ class _PaywallPageState extends State<PaywallPage> {
                 const SizedBox(width: 10),
                 ProBadge(t('proName')),
               ]),
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
+              if (!pro.subscribed && pro.trialEligible) ...[
+                _TrialPill(days: Pro.trialDays),
+                const SizedBox(height: 12),
+              ],
               Text(t('proTitle'),
                   style: TextStyle(fontSize: 33, fontWeight: FontWeight.w900, height: 1.28, color: cs.onSurface)),
               const SizedBox(height: 10),
@@ -128,11 +135,21 @@ class _PaywallPageState extends State<PaywallPage> {
             padding: const EdgeInsets.fromLTRB(24, 6, 24, 10),
             child: Column(children: [
               _BigButton(
-                label: pro.subscribed ? t('proContinue') : t('proSubscribe', {'price': pro.price}),
+                label: pro.subscribed
+                    ? t('proContinue')
+                    : pro.trialEligible
+                        ? t('proStartTrial', {'n': Pro.trialDays})
+                        : t('proSubscribe', {'price': pro.price}),
                 busy: pro.busy,
                 onTap: _subscribe,
               ),
-              const SizedBox(height: 6),
+              if (!pro.subscribed && pro.trialEligible)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(t('proThen', {'price': pro.price}),
+                      style: TextStyle(fontSize: 12.5, color: muted, fontWeight: FontWeight.w600)),
+                ),
+              const SizedBox(height: 2),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 TextButton(
                   onPressed: () {
@@ -368,4 +385,52 @@ class _BigButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// شارة «٧ أيام مجانًا» المتحركة بلمعة تمرّ عليها.
+class _TrialPill extends StatefulWidget {
+  final int days;
+  const _TrialPill({required this.days});
+  @override
+  State<_TrialPill> createState() => _TrialPillState();
+}
+
+class _TrialPillState extends State<_TrialPill> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: AnimatedBuilder(
+          animation: _a,
+          builder: (_, child) => ShaderMask(
+            blendMode: BlendMode.srcATop,
+            shaderCallback: (r) => LinearGradient(
+              begin: Alignment(-1.6 + 3.2 * _a.value, 0),
+              end: Alignment(-0.9 + 3.2 * _a.value, 0),
+              colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: 0.55), Colors.white.withValues(alpha: 0)],
+            ).createShader(r),
+            child: child,
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF16A34A).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFF16A34A).withValues(alpha: 0.35)),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.card_giftcard_rounded, size: 18, color: Color(0xFF15803D)),
+              const SizedBox(width: 6),
+              Text(t('trialPill', {'n': widget.days}),
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF15803D))),
+            ]),
+          ),
+        ),
+      );
 }

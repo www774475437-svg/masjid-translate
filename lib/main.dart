@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'demo.dart';
 import 'i18n.dart';
 import 'kit.dart';
+import 'onboarding.dart';
 import 'pages.dart';
 import 'pro.dart';
 import 'settings.dart';
@@ -54,11 +55,13 @@ class MasjidApp extends StatelessWidget {
             textDirection: I18n.rtl ? TextDirection.rtl : TextDirection.ltr,
             child: child!,
           ),
-          home: RootShell(
-            key: ValueKey(I18n.ui),
-            settings: settings,
-            onSettingsChanged: () => settingsTick.value++,
-          ),
+          home: Pro.I.onboarded
+              ? RootShell(
+                  key: ValueKey(I18n.ui),
+                  settings: settings,
+                  onSettingsChanged: () => settingsTick.value++,
+                )
+              : Welcome(onDone: () => settingsTick.value++),
         );
       },
     );

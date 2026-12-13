@@ -19,6 +19,7 @@ class Pro extends ChangeNotifier {
   static const freeMinutes = 60;
   static const fallbackPrice = r'$3.99';
 
+  bool onboarded = true; // شاهد صفحات الترحيب أول مرة
   int usedMs = 0; // ما استُعمل من الساعة المجانية
   int until = 0; // نهاية الاشتراك (بالمللي ثانية)
   ProductDetails? product;
@@ -41,7 +42,18 @@ class Pro extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     usedMs = p.getInt('proUsedMs') ?? 0;
     until = p.getInt('proUntil') ?? 0;
+    onboarded = isDemo || (p.getBool('onboarded') ?? false);
   }
+
+  Future<void> setOnboarded() async {
+    onboarded = true;
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('onboarded', true);
+  }
+
+  /// أيام التجربة المجانية في المتجر لمن لم يشترك من قبل.
+  static const trialDays = 7;
+  bool get trialEligible => until == 0;
 
   Future<void> _save() async {
     final p = await SharedPreferences.getInstance();
