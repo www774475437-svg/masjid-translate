@@ -215,6 +215,7 @@ const Map<String, String> kAr = {
   'proStartTrial': 'ابدأ {n} أيام مجانًا',
   'proThen': 'ثم {price} شهريًا • ألغِ متى شئت',
   'trialPill': '{n} أيام مجانًا',
+  'terms': 'شروط الاستخدام',
 };
 
 const Map<String, String> kEn = {
@@ -432,4 +433,5 @@ const Map<String, String> kEn = {
   'proStartTrial': 'Start {n}-day free trial',
   'proThen': 'Then {price}/month • cancel anytime',
   'trialPill': '{n} days free',
+  'terms': 'Terms of use',
 };

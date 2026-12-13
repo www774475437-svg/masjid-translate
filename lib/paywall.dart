@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'glow.dart';
 import 'i18n.dart';
@@ -18,6 +19,14 @@ Future<String?> openPaywall(BuildContext context, {bool welcome = false}) {
 Future<bool> askPro(BuildContext context) async {
   if (Pro.I.subscribed) return true;
   return await openPaywall(context) == 'pro';
+}
+
+const kSite = 'https://www774475437-svg.github.io/masjid-translate/';
+
+Future<void> _open(String url) async {
+  try {
+    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  } catch (_) {}
 }
 
 class PaywallPage extends StatefulWidget {
@@ -128,6 +137,17 @@ class _PaywallPageState extends State<PaywallPage> {
               const SizedBox(height: 16),
               Text(t('proLegal'),
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.6, color: muted)),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                TextButton(
+                  onPressed: () => _open('${kSite}terms.html'),
+                  child: Text(t('terms'), style: TextStyle(fontSize: 12.5, color: muted, decoration: TextDecoration.underline)),
+                ),
+                Text('·', style: TextStyle(color: muted)),
+                TextButton(
+                  onPressed: () => _open('${kSite}privacy.html'),
+                  child: Text(t('privacy'), style: TextStyle(fontSize: 12.5, color: muted, decoration: TextDecoration.underline)),
+                ),
+              ]),
             ]),
           ),
           // الأزرار الثابتة في الأسفل
