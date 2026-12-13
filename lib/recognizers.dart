@@ -12,11 +12,17 @@ import 'package:web_socket_channel/io.dart';
 import 'i18n.dart';
 import 'settings.dart';
 
+/// تنقية الصوت قبل السماع: auto (خفيفة من الهاتف)، strong (مع تنقية من المحرّك نفسه)، off.
+String kDenoise = 'auto';
+
 /// واجهة موحّدة لمحرّكات التعرف على الكلام.
 abstract class Recognizer {
   void Function(String text)? onPartial; // الجملة وهي تُقال
   void Function(String text)? onFinal; // الجملة بعد اكتمالها
   void Function(String msg)? onError;
+
+  /// انقطع الاتصال بالمحرّك القوي فعلًا (بعد عدة محاولات)، لا مجرد ضعف عابر.
+  void Function()? onLost;
 
   /// مستوى الصوت من 0 إلى 1 (لكرة الصوت والتوهّج).
   void Function(double level)? onLevel;
@@ -155,13 +161,13 @@ class DeepgramRecognizer extends Recognizer {
     _active = true;
     if (audioPath != null) _wav = await _WavWriter.open(audioPath);
     await _connect();
-    final stream = await _rec.startStream(const RecordConfig(
+    final stream = await _rec.startStream(RecordConfig(
       encoder: AudioEncoder.pcm16bits,
       sampleRate: 16000,
       numChannels: 1,
-      echoCancel: false,
-      noiseSuppress: true,
-      autoGain: true,
+      echoCancel: kDenoise == 'strong',
+      noiseSuppress: kDenoise != 'off',
+      autoGain: kDenoise != 'off',
     ));
     _audioSub = stream.listen((chunk) {
       _wav?.add(chunk);
@@ -230,6 +236,7 @@ class DeepgramRecognizer extends Recognizer {
           pingInterval: const Duration(seconds: 10));
       await ws.ready;
       _ws = ws;
+      _fails = 0;
       ws.stream.listen(_onMessage, onError: (_) => _reconnect(), onDone: () {
         if (_active) _reconnect();
       });
@@ -240,10 +247,17 @@ class DeepgramRecognizer extends Recognizer {
         if (_active) await _connect();
         return;
       }
-      onError?.call(t('errDeepgram'));
+      _fails++;
+      if (_fails >= 3) {
+        // ثلاث محاولات فاشلة متتالية: الإنترنت مقطوع، فيكمل التطبيق بمحرّك الهاتف
+        if (_active) onLost?.call();
+        return;
+      }
       if (_active) _reconnect();
     }
   }
+
+  int _fails = 0;
 
   bool _reconnecting = false;
   void _reconnect() {

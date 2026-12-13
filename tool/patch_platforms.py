@@ -32,6 +32,17 @@ if "RecognitionService" not in m:
         m = m.replace("<queries>", "<queries>\n" + speech_q, 1)
     else:
         m = m.replace("</manifest>", "    <queries>\n" + speech_q + "    </queries>\n</manifest>", 1)
+# مستقبِل الإشعارات المجدولة (تذكير الجمعة)
+if "ScheduledNotificationReceiver" not in m:
+    rec = ('        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />\n'
+           '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">\n'
+           '            <intent-filter>\n'
+           '                <action android:name="android.intent.action.BOOT_COMPLETED"/>\n'
+           '                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>\n'
+           '            </intent-filter>\n'
+           '        </receiver>\n')
+    m = m.replace("    </application>", rec + "    </application>", 1)
+    m = m.replace("    <application", '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n    <application', 1)
 man.write_text(m, encoding="utf-8")
 
 for name in ("build.gradle.kts", "build.gradle"):

@@ -44,6 +44,7 @@ class Session {
   String place; // وصف المكان أو العنوان
   double? lat, lng;
   String summary; // ملخّص الخطبة بالذكاء الاصطناعي
+  Map<int, String> sections; // رقم أول جملة في الفقرة ← عنوانها
 
   Session({
     required this.id,
@@ -61,7 +62,9 @@ class Session {
     this.lat,
     this.lng,
     this.summary = '',
-  }) : segments = segments ?? [];
+    Map<int, String>? sections,
+  })  : segments = segments ?? [],
+        sections = sections ?? {};
 
   bool get hasInfo => sheikh.isNotEmpty || mosque.isNotEmpty || notes.isNotEmpty || place.isNotEmpty || lat != null;
 
@@ -81,6 +84,7 @@ class Session {
         if (lat != null) 'lat': lat,
         if (lng != null) 'lng': lng,
         if (summary.isNotEmpty) 'summary': summary,
+        if (sections.isNotEmpty) 'sections': {for (final e in sections.entries) '${e.key}': e.value},
       };
 
   factory Session.fromJson(Map<String, dynamic> j) => Session(
@@ -101,6 +105,10 @@ class Session {
         lat: (j['lat'] as num?)?.toDouble(),
         lng: (j['lng'] as num?)?.toDouble(),
         summary: (j['summary'] ?? '') as String,
+        sections: {
+          for (final e in ((j['sections'] ?? {}) as Map).entries)
+            if (int.tryParse('${e.key}') != null) int.parse('${e.key}'): '${e.value}'
+        },
       );
 }
 

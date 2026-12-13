@@ -22,6 +22,8 @@ import 'lecture_extras.dart';
 import 'lockscreen.dart';
 import 'live_controller.dart';
 import 'models.dart';
+import 'more_features.dart';
+import 'speaker.dart';
 import 'paywall.dart';
 import 'pro.dart';
 import 'quran.dart';
@@ -29,7 +31,7 @@ import 'verse_ui.dart';
 import 'settings.dart';
 import 'translator.dart';
 
-const kAppVersion = '1.5.0';
+const kAppVersion = '1.6.0';
 
 /// المحاضرات المحفوظة، أو محاضرات العرض عند التصوير.
 Future<List<Session>> loadSessions(AppSettings st) async =>
@@ -252,6 +254,27 @@ class _StartTabState extends State<StartTab> {
               ),
               GroupTile(icon: CupertinoIcons.clock_fill, color: IosColors.indigo, title: t('allLectures'), onTap: widget.onOpenHistory),
             ]),
+          GroupCard(title: t('moreTools'), children: [
+            GroupTile(
+              icon: CupertinoIcons.book_fill,
+              color: IosColors.green,
+              title: t('library'),
+              subtitle: t('librarySub'),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LibraryPage())),
+            ),
+            GroupTile(
+              icon: CupertinoIcons.tray_arrow_down_fill,
+              color: IosColors.purple,
+              title: t('fileImport'),
+              subtitle: t('fileImportSub'),
+              onTap: () async {
+                final s = await importRecording(context, st);
+                if (s == null || !context.mounted) return;
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionPage(session: s, settings: st)));
+                _load();
+              },
+            ),
+          ]),
           GroupCard(title: t('tips'), children: [
             GroupTile(icon: CupertinoIcons.speaker_2_fill, color: IosColors.orange, title: t('tipNear'), subtitle: t('tipNearSub')),
             GroupTile(icon: CupertinoIcons.wifi, color: IosColors.blue, title: t('tipNet'), subtitle: t('tipNetSub')),
@@ -455,6 +478,29 @@ class _LivePageState extends State<LivePage> {
   late final LiveController _c = LiveController(widget.settings);
   late final Broadcaster _b = Broadcaster(_c, widget.settings);
   late final LockScreenText _lock = LockScreenText(_c, widget.settings);
+  late final Speaker _voice = Speaker(_c);
+  bool _wasOffline = false;
+
+  Future<void> _tools() async {
+    final v = await showGlassActions(context, items: [
+      GlassAction('big', CupertinoIcons.tv, t('bigScreen')),
+      GlassAction('voice', _voice.on ? CupertinoIcons.speaker_slash_fill : CupertinoIcons.headphones, _voice.on ? t('voiceOff') : t('voiceOn')),
+    ]);
+    if (!mounted) return;
+    if (v == 'big') {
+      Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => BigScreenPage(c: _c, settings: st)));
+    } else if (v == 'voice') {
+      if (_voice.on) {
+        await _voice.stop();
+      } else {
+        _voice.start();
+        toast(context, t('voiceHint'));
+      }
+      st.speak = _voice.on;
+      st.save();
+      setState(() {});
+    }
+  }
   final _scroll = ScrollController();
   bool _preparing = true;
   bool _follow = true; // ينزل تلقائيًا مع الجديد ما لم يصعد المستخدم
@@ -475,6 +521,8 @@ class _LivePageState extends State<LivePage> {
 
   void _onChange() {
     if (!mounted) return;
+    if (_wasOffline && !_c.offline) toast(context, t('backOnline'));
+    _wasOffline = _c.offline;
     setState(() {});
     if (_follow) WidgetsBinding.instance.addPostFrameCallback((_) => _toEnd());
   }
@@ -500,6 +548,7 @@ class _LivePageState extends State<LivePage> {
     setState(() => _preparing = false);
     await _c.start();
     if (!isDemo) _lock.start();
+    if (!isDemo && st.speak) _voice.start();
   }
 
   Future<void> _finish() async {
@@ -538,6 +587,7 @@ class _LivePageState extends State<LivePage> {
   void dispose() {
     _c.removeListener(_onChange);
     _b.dispose();
+    _voice.dispose();
     _lock.stop();
     if (_c.running) _c.stop();
     _c.dispose();
@@ -659,10 +709,7 @@ class _LivePageState extends State<LivePage> {
                   const SizedBox(width: 8),
                   BroadcastButton(b: _b),
                   const SizedBox(width: 8),
-                  GlassCircle(CupertinoIcons.tv, size: 40, tip: t('bigScreen'), onTap: () {
-                    Navigator.of(context).push(MaterialPageRoute(
-                        fullscreenDialog: true, builder: (_) => BigScreenPage(c: _c, settings: st)));
-                  }),
+                  GlassCircle(CupertinoIcons.ellipsis, size: 40, tip: t('more'), onTap: _tools),
                   const Spacer(),
                   Column(mainAxisSize: MainAxisSize.min, children: [
                     _LiveStatus(c: _c, preparing: _preparing),
@@ -676,6 +723,32 @@ class _LivePageState extends State<LivePage> {
               ),
             ),
           ),
+          // بطاقة انقطاع الإنترنت: تظهر فقط حين ينتقل التطبيق فعلًا إلى محرّك الهاتف
+          if (_c.offline)
+            Positioned(
+              top: MediaQuery.paddingOf(context).top + 100,
+              left: 16,
+              right: 16,
+              child: Glass(
+                radius: 22,
+                tint: 0.9,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  child: Row(children: [
+                    const IconSquare(CupertinoIcons.wifi_slash, color: IosColors.orange),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(t('offlineTitle'), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 2),
+                        Text(t('offlineBody'),
+                            style: TextStyle(fontSize: 12.5, height: 1.45, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
           // زر النزول إلى الأحدث
           if (!_follow && !empty)
             Positioned(
@@ -1472,12 +1545,15 @@ class _SessionPageState extends State<SessionPage> {
     final v = await showGlassActions(context, items: [
       GlassAction('copy', CupertinoIcons.doc_on_doc, t('copySentence')),
       GlassAction('share', CupertinoIcons.square_arrow_up, t('shareSentence')),
+      GlassAction('image', CupertinoIcons.photo, t('shareImage')),
       GlassAction('mark', e.marked ? CupertinoIcons.bookmark_fill : CupertinoIcons.bookmark, e.marked ? t('unmark') : t('mark')),
       GlassAction('edit', CupertinoIcons.pencil, t('editTranslation')),
       GlassAction('del', CupertinoIcons.trash, t('deleteSentence'), danger: true),
     ]);
     final both = '${e.ar}\n${e.src}';
     switch (v) {
+      case 'image':
+        await shareQuoteImage(context, s, e);
       case 'copy':
         Clipboard.setData(ClipboardData(text: _view == 2 ? e.src : (_view == 1 ? e.ar : both)));
         if (mounted) toast(context, t('sentenceCopied'));
@@ -1551,6 +1627,7 @@ class _SessionPageState extends State<SessionPage> {
       GlassAction('copy2', CupertinoIcons.doc_on_doc, t('copyOriginal', {'lang': langLabel(srcLang)})),
       GlassAction('rename', CupertinoIcons.pencil, t('rename')),
       GlassAction('info', CupertinoIcons.info_circle, t('lectureInfo')),
+      GlassAction('publish', CupertinoIcons.globe, t('libPublish')),
       GlassAction('delete', CupertinoIcons.trash, t('deleteLecture'), danger: true),
     ]);
     switch (v) {
@@ -1570,6 +1647,9 @@ class _SessionPageState extends State<SessionPage> {
         await _rename();
       case 'info':
         await _editInfo();
+      case 'publish':
+        await publishLecture(context, s);
+        if (mounted) setState(() {});
       case 'pdf':
         await _sharePdf();
       case 'delete':
@@ -1632,6 +1712,28 @@ class _SessionPageState extends State<SessionPage> {
                     final e = s.segments[i];
                     final view = _view == 3 ? 0 : _view;
                     final on = _playing == i;
+                    final head = _view == 3 ? null : s.sections[i];
+                    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      if (head != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+                          child: Row(children: [
+                            Container(width: 4, height: 18, decoration: BoxDecoration(color: accentOf(context), borderRadius: BorderRadius.circular(2))),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(head, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: accentOf(context)))),
+                          ]),
+                        ),
+                      _segCard(context, i, e, view, on, fs, cs),
+                    ]);
+                  },
+                ),
+          ),
+        ),
+      ]),
+    ).withPlayer(_audioReady ? _PlayerBar(player: _player) : null);
+  }
+
+  Widget _segCard(BuildContext context, int i, Segment e, int view, bool on, double fs, ColorScheme cs) {
                     return GestureDetector(
                       key: i == widget.jumpTo ? _jumpKey : null,
                       onTap: _audioReady ? () => _seek(i) : null,
@@ -1689,12 +1791,6 @@ class _SessionPageState extends State<SessionPage> {
                         ]),
                       ),
                     );
-                  },
-                ),
-          ),
-        ),
-      ]),
-    ).withPlayer(_audioReady ? _PlayerBar(player: _player) : null);
   }
 }
 
@@ -1986,6 +2082,40 @@ class _SettingsTabState extends State<SettingsTab> {
               value: st.quranDetect,
               onChanged: (v) {
                 st.quranDetect = v;
+                _save();
+              },
+            ),
+          ),
+          GroupTile(
+            icon: CupertinoIcons.wand_rays, color: IosColors.purple,
+            title: t('denoise'),
+            subtitle: t(st.denoise == 'strong' ? 'denoiseStrong' : st.denoise == 'off' ? 'denoiseOff' : 'denoiseAuto'),
+            onTap: () async {
+              await chooseDenoise(context, st);
+              _save();
+            },
+          ),
+          GroupTile(
+            icon: CupertinoIcons.bell_fill, color: IosColors.red,
+            title: t('fridayReminder'),
+            subtitle: st.fridayReminder
+                ? '${(st.fridayMinutes ~/ 60).toString().padLeft(2, '0')}:${(st.fridayMinutes % 60).toString().padLeft(2, '0')}'
+                : t('fridayReminderSub'),
+            trailing: Switch(
+              value: st.fridayReminder,
+              onChanged: (v) async {
+                if (v) {
+                  final tm = await showTimePicker(
+                      context: context, initialTime: TimeOfDay(hour: st.fridayMinutes ~/ 60, minute: st.fridayMinutes % 60));
+                  if (tm == null) return;
+                  st.fridayMinutes = tm.hour * 60 + tm.minute;
+                }
+                st.fridayReminder = v;
+                final ok = await FridayReminder.apply(st);
+                if (!ok) {
+                  st.fridayReminder = false;
+                  if (context.mounted) toast(context, t('notifDenied'));
+                }
                 _save();
               },
             ),

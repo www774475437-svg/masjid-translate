@@ -65,8 +65,9 @@ class Translator {
     final prompt =
         'You are a professional interpreter translating a live Islamic lecture/khutbah '
         'in a mosque from ${settings.lang.englishName} into clear, natural ${arabic ? 'Modern Standard Arabic' : to.englishName}. '
-        'The text comes from speech recognition and may contain small recognition errors; '
-        'fix obvious ones from context. Use the correct Islamic terms'
+        'The text comes from speech recognition in a noisy, echoing mosque: words may be misheard, cut off or missing. '
+        'Understand what the speaker most plausibly said from the context and the topic, and translate that meaning; '
+        'never output gibberish and never add ideas the speaker did not say. Use the correct Islamic terms'
         '${arabic ? ' (e.g. "the Prophet" -> النبي ﷺ, "Allah" -> الله, "Quran" -> القرآن, "Companions" -> الصحابة رضي الله عنهم)' : ''}. '
         'If a Quran verse or a well-known hadith is quoted, '
         '${arabic ? 'write its original Arabic wording if you are certain of it' : 'translate its meaning faithfully'}. '

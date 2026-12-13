@@ -30,6 +30,10 @@ class LiveController extends ChangeNotifier {
   String? error;
   bool running = false;
 
+  /// انقطع الإنترنت فانتقلت الترجمة إلى محرّك الهاتف؛ ترجع وحدها حين يعود.
+  bool offline = false;
+  Timer? _back;
+
   /// مستوى صوت المتكلم الآن (0..1)، لكرة الصوت والتوهّج حول الشاشة.
   final level = ValueNotifier<double>(0);
 
@@ -80,15 +84,9 @@ class LiveController extends ChangeNotifier {
       _runDemo();
       return;
     }
+    kDenoise = settings.denoise;
     final rec = await _pickRecognizer();
-    rec.onPartial = _onPartial;
-    rec.onFinal = _onFinal;
-    rec.onError = (m) {
-      error = m;
-      notifyListeners();
-    };
-    rec.onLevel = (v) => level.value = paused ? 0 : v;
-    _rec = rec;
+    _wire(rec);
     running = true;
     _watch
       ..reset()
@@ -104,6 +102,60 @@ class LiveController extends ChangeNotifier {
         : null;
     await rec.start(audioPath: path);
     await Store.save(s);
+  }
+
+  void _wire(Recognizer rec) {
+    rec.onPartial = _onPartial;
+    rec.onFinal = _onFinal;
+    rec.onError = (m) {
+      error = m;
+      notifyListeners();
+    };
+    rec.onLevel = (v) => level.value = paused ? 0 : v;
+    rec.onLost = _goOffline;
+    _rec = rec;
+  }
+
+  /// انقطع الإنترنت: نكمل بمحرّك الهاتف حتى لا تتوقف الترجمة، ونفحص عودته كل 15 ثانية.
+  Future<void> _goOffline() async {
+    if (offline || !running) return;
+    offline = true;
+    notifyListeners();
+    _flushPending();
+    try {
+      await _rec?.stop();
+    } catch (_) {}
+    _committed = '';
+    final dev = DeviceRecognizer(settings.lang);
+    _wire(dev);
+    await dev.start();
+    _back?.cancel();
+    _back = Timer.periodic(const Duration(seconds: 15), (_) => _tryOnline());
+  }
+
+  bool _switching = false;
+  Future<void> _tryOnline() async {
+    if (!offline || !running || _switching) return;
+    _switching = true;
+    try {
+      final key = settings.deepgramKey.trim();
+      final tk = key.isNotEmpty ? key : await Cloud.deepgramToken();
+      if (tk == null || !running) return;
+      _back?.cancel();
+      _flushPending();
+      try {
+        await _rec?.stop();
+      } catch (_) {}
+      _committed = '';
+      final rec = await _pickRecognizer();
+      _wire(rec);
+      await rec.start();
+      offline = rec is! DeepgramRecognizer;
+      if (offline) _back = Timer.periodic(const Duration(seconds: 15), (_) => _tryOnline());
+      notifyListeners();
+    } finally {
+      _switching = false;
+    }
   }
 
   /// المحرّك القوي إن أمكن، وإلا محرّك الهاتف (مثلًا بلا إنترنت).
@@ -356,6 +408,8 @@ class LiveController extends ChangeNotifier {
   }
 
   Future<Session?> stop() async {
+    _back?.cancel();
+    offline = false;
     if (!running) return session;
     running = false;
     _tick?.cancel();
@@ -383,6 +437,7 @@ class LiveController extends ChangeNotifier {
   @override
   void dispose() {
     _tick?.cancel();
+    _back?.cancel();
     _silence?.cancel();
     _liveTr?.cancel();
     _tr.dispose();

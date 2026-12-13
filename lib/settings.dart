@@ -71,6 +71,10 @@ class AppSettings {
   /// إبقاء الشاشة مضيئة طوال المحاضرة.
   bool keepScreenOn;
   bool lockScreen; // الجملة الحالية على شاشة القفل
+  String denoise; // auto | strong | off
+  bool speak; // قراءة الترجمة بصوت في السماعة
+  bool fridayReminder;
+  int fridayMinutes; // وقت التذكير بالدقائق من أول اليوم
 
   /// التعرّف على الآيات التي يقرؤها الخطيب وإظهار نصها وتفسيرها.
   bool quranDetect;
@@ -89,6 +93,10 @@ class AppSettings {
     this.showSrcLive = false,
     this.keepScreenOn = true,
     this.lockScreen = true,
+    this.denoise = 'auto',
+    this.speak = false,
+    this.fridayReminder = false,
+    this.fridayMinutes = 690,
     this.quranDetect = true,
   });
 
@@ -150,6 +158,10 @@ class AppSettings {
       showSrcLive: p.getBool('showSrcLive') ?? false,
       keepScreenOn: p.getBool('keepScreenOn') ?? true,
       lockScreen: p.getBool('lockScreen') ?? true,
+      denoise: p.getString('denoise') ?? 'auto',
+      speak: p.getBool('speak') ?? false,
+      fridayReminder: p.getBool('fridayReminder') ?? false,
+      fridayMinutes: p.getInt('fridayMinutes') ?? 690,
       quranDetect: p.getBool('quranDetect') ?? true,
     );
   }
@@ -171,6 +183,10 @@ class AppSettings {
     await p.setBool('showSrcLive', showSrcLive);
     await p.setBool('keepScreenOn', keepScreenOn);
     await p.setBool('lockScreen', lockScreen);
+    await p.setString('denoise', denoise);
+    await p.setBool('speak', speak);
+    await p.setBool('fridayReminder', fridayReminder);
+    await p.setInt('fridayMinutes', fridayMinutes);
     await p.setBool('quranDetect', quranDetect);
   }
 }

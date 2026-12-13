@@ -31,6 +31,21 @@ function json(obj, status = 200) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/lib')) {
+      try {
+        if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+        const lib = env.LIBRARY.get(env.LIBRARY.idFromName('global'));
+        const r = await lib.fetch(new Request('https://l' + url.pathname + url.search, req));
+        return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', ...cors } });
+      } catch (e) {
+        return json({ error: 'lib ' + (e && e.message ? e.message : e) }, 500);
+      }
+    }
+    if (url.pathname === '/tts' && req.method === 'POST') {
+      if (req.headers.get('x-app') !== APP_HEADER) return json({ error: 'forbidden' }, 403);
+      if (tooMany((req.headers.get('cf-connecting-ip') || 'x') + 't', 60)) return json({ error: 'slow down' }, 429);
+      return tts(req, env);
+    }
     if (url.pathname.startsWith('/live') || url.pathname === '/dev-stats') {
       try {
         return await live(req, env, url);
@@ -244,9 +259,49 @@ export class Room {
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
+  langOf(ws) {
+    try { return (ws.deserializeAttachment() || {}).l || ''; } catch (_) { return ''; }
+  }
+
+  /// يترجم جملة للغات التي اختارها المتابعون (غير لغة البث) ويرسلها لأصحابها فقط
+  async fanOut(meta, seg) {
+    const want = new Map();
+    for (const ws of this.watchers()) {
+      const l = this.langOf(ws);
+      if (l && l !== meta.tgt && LANG_NAMES[l]) {
+        if (!want.has(l)) want.set(l, []);
+        want.get(l).push(ws);
+      }
+    }
+    await Promise.all([...want.entries()].slice(0, 6).map(async ([l, socks]) => {
+      let text = '';
+      try {
+        text = l === meta.src ? seg.src : await geminiText(this.env,
+          `Translate this sentence from a live Islamic lecture into natural ${LANG_NAMES[l]}, using the correct Islamic terms. ` +
+          `Return only the translation.\n\nOriginal (${LANG_NAMES[meta.src] || meta.src}): ${seg.src}\nReference translation (${LANG_NAMES[meta.tgt] || meta.tgt}): ${seg.ar}`);
+      } catch (_) {}
+      if (!text) return;
+      const msg = JSON.stringify({ t: 'seg', ...seg, ar: text, l });
+      for (const ws of socks) this.send(ws, msg);
+    }));
+  }
+
   async webSocketMessage(ws, raw) {
     const tags = this.ctx.getTags(ws);
-    if (!tags.includes('host')) return; // المتابع لا يرسل شيئًا
+    if (!tags.includes('host')) {
+      // المتابع يرسل شيئًا واحدًا فقط: اللغة التي يريدها
+      try {
+        const m = JSON.parse(raw);
+        if (m.t === 'lang' && (m.l === '' || LANG_NAMES[m.l])) {
+          ws.serializeAttachment({ l: m.l });
+          const meta = await this.meta();
+          const segs = (await this.ctx.storage.get('segs')) || [];
+          if (meta && m.l && m.l !== meta.tgt) for (const seg of segs.slice(-6)) await this.fanOut(meta, seg);
+          else if (meta) this.send(ws, { t: 'snap', title: meta.title, src: meta.src, tgt: meta.tgt, ended: meta.ended, segs, partial: this.partial });
+        }
+      } catch (_) {}
+      return;
+    }
     if (typeof raw !== 'string' || raw.length > 60000) return;
     let m;
     try {
@@ -276,7 +331,13 @@ export class Room {
       if (segs.length > 800) segs.splice(0, segs.length - 800);
       await this.ctx.storage.put('segs', segs);
       this.partial = '';
-      this.broadcast({ t: 'seg', ...seg });
+      // من لم يختر لغة أخرى تصله الجملة كما هي، والباقون تصلهم مترجمة إلى لغتهم
+      const plain = JSON.stringify({ t: 'seg', ...seg });
+      for (const w of this.watchers()) {
+        const l = this.langOf(w);
+        if (!l || l === meta.tgt) this.send(w, plain);
+      }
+      await this.fanOut(meta, seg);
       await stats(this.env).fetch('https://s/add?k=segs');
     } else if (m.t === 'partial') {
       this.partial = String(m.ar || '').slice(0, 2000);
@@ -342,6 +403,148 @@ export class Stats {
       for (const [k, v] of all) months.push({ month: k.slice(2), ...v });
       months.sort((a, b) => (a.month < b.month ? 1 : -1));
       return json({ now: month(), limit: MONTHLY_WATCH_LIMIT, months });
+    }
+    return json({ error: 'not found' }, 404);
+  }
+}
+
+// ═════════════ ترجمة نصية عامة (للبث بعدة لغات) ═════════════
+async function geminiText(env, prompt) {
+  for (const model of goodModel ? [goodModel, ...MODELS.filter((m) => m !== goodModel)] : MODELS) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_KEY}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2 } }),
+    });
+    if (r.ok) {
+      goodModel = model;
+      const j = await r.json();
+      return j?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+    }
+    if (r.status !== 404 && r.status !== 400) break;
+  }
+  return '';
+}
+
+const LANG_NAMES = { ar: 'Arabic', en: 'English', fr: 'French', es: 'Spanish', de: 'German', it: 'Italian', tr: 'Turkish', id: 'Indonesian',
+  ms: 'Malay', sw: 'Swahili', ur: 'Urdu', fa: 'Persian', hi: 'Hindi', bn: 'Bengali', ru: 'Russian', zh: 'Simplified Chinese', ja: 'Japanese' };
+
+// ═════════════ قراءة الترجمة بصوت طبيعي ═════════════
+const TTS_MODELS = ['gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'];
+let goodTts = null;
+
+function wav(pcm, rate = 24000) {
+  const h = new DataView(new ArrayBuffer(44));
+  const w = (o, t) => { for (let i = 0; i < t.length; i++) h.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, 'RIFF'); h.setUint32(4, 36 + pcm.length, true); w(8, 'WAVEfmt '); h.setUint32(16, 16, true);
+  h.setUint16(20, 1, true); h.setUint16(22, 1, true); h.setUint32(24, rate, true); h.setUint32(28, rate * 2, true);
+  h.setUint16(32, 2, true); h.setUint16(34, 16, true); w(36, 'data'); h.setUint32(40, pcm.length, true);
+  const out = new Uint8Array(44 + pcm.length);
+  out.set(new Uint8Array(h.buffer), 0);
+  out.set(pcm, 44);
+  return out;
+}
+
+async function tts(req, env) {
+  if (!env.GEMINI_KEY) return json({ error: 'no key' }, 503);
+  let text;
+  try {
+    text = String((await req.json()).text || '').slice(0, 1200);
+  } catch (_) {
+    return json({ error: 'bad body' }, 400);
+  }
+  if (!text.trim()) return json({ error: 'bad body' }, 400);
+  for (const model of goodTts ? [goodTts, ...TTS_MODELS.filter((m) => m !== goodTts)] : TTS_MODELS) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_KEY}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: 'Read this calmly and clearly, like an interpreter: ' + text }] }],
+        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Charon' } } } },
+      }),
+    });
+    if (!r.ok) {
+      if (r.status === 404 || r.status === 400) continue;
+      return json({ error: 'tts ' + r.status }, 502);
+    }
+    const j = await r.json();
+    const b64 = j?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData)?.inlineData?.data;
+    if (!b64) return json({ error: 'empty' }, 502);
+    goodTts = model;
+    const bin = atob(b64);
+    const pcm = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) pcm[i] = bin.charCodeAt(i);
+    return new Response(wav(pcm), { headers: { 'content-type': 'audio/wav' } });
+  }
+  return json({ error: 'tts unavailable' }, 502);
+}
+
+// ═════════════ مكتبة الخطب العامة (نصوص) ═════════════
+//   POST /lib/publish   (التطبيق) ينشر خطبة بمعلوماتها ونصها
+//   GET  /lib/list?q=   قائمة بالأحدث، مع بحث باسم الشيخ أو المسجد أو الموضوع
+//   GET  /lib/get?id=   خطبة كاملة
+//   POST /lib/report?id=  بلاغ عن محتوى (ثلاثة بلاغات تُخفيها حتى يراجعها المطوّر)
+//   POST /lib/delete?id=&code=  حذف (المطوّر)
+export class Library {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+  }
+
+  async fetch(req) {
+    const url = new URL(req.url);
+    const path = url.pathname.slice(5);
+    const st = this.ctx.storage;
+    if (path === 'publish' && req.method === 'POST') {
+      if (req.headers.get('x-app') !== APP_HEADER) return json({ error: 'forbidden' }, 403);
+      const raw = await req.text();
+      if (raw.length > 900000) return json({ error: 'too long' }, 413);
+      let b;
+      try { b = JSON.parse(raw); } catch (_) { return json({ error: 'bad body' }, 400); }
+      const str = (v, n) => String(v || '').trim().slice(0, n);
+      const e = { id: rnd(8), at: Date.now(), title: str(b.title, 160), sheikh: str(b.sheikh, 100), mosque: str(b.mosque, 120),
+        city: str(b.city, 120), date: str(b.date, 10), friday: Number(b.friday) | 0, src: str(b.src, 8), tgt: str(b.tgt, 8),
+        lat: Number(b.lat), lng: Number(b.lng), dur: Number(b.dur) | 0, n: 0, reports: 0, summary: str(b.summary, 600) };
+      if (!e.title || !e.sheikh || !e.mosque || !isFinite(e.lat) || !isFinite(e.lng)) return json({ error: 'missing' }, 400);
+      const segs = Array.isArray(b.segs) ? b.segs.slice(0, 1500).map((x) => ({ t: Number(x.t) | 0, ar: str(x.ar, 3000), src: str(x.src, 3000) })) : [];
+      if (segs.length < 3) return json({ error: 'empty' }, 400);
+      e.n = segs.length;
+      const index = (await st.get('index')) || [];
+      index.unshift(e);
+      if (index.length > 2000) index.length = 2000;
+      await st.put('index', index);
+      // النص يُحفظ قطعًا صغيرة (حدّ القيمة الواحدة في التخزين)
+      for (let i = 0; i * 100 < segs.length; i++) await st.put(`s:${e.id}:${i}`, segs.slice(i * 100, i * 100 + 100));
+      return json({ id: e.id });
+    }
+    if (path === 'list') {
+      const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+      const index = ((await st.get('index')) || []).filter((e) => e.reports < 3);
+      const hit = q ? index.filter((e) => [e.title, e.sheikh, e.mosque, e.city].some((x) => x.toLowerCase().includes(q))) : index;
+      return json({ items: hit.slice(0, 60), total: hit.length });
+    }
+    if (path === 'get') {
+      const id = url.searchParams.get('id') || '';
+      const e = ((await st.get('index')) || []).find((x) => x.id === id);
+      if (!e) return json({ error: 'not found' }, 404);
+      const segs = [];
+      for (const [, v] of await st.list({ prefix: `s:${id}:` })) segs.push(...v);
+      segs.sort((a, b) => a.t - b.t);
+      return json({ ...e, segs });
+    }
+    if (path === 'report' && req.method === 'POST') {
+      const id = url.searchParams.get('id') || '';
+      const index = (await st.get('index')) || [];
+      const e = index.find((x) => x.id === id);
+      if (e) { e.reports += 1; await st.put('index', index); }
+      return json({ ok: true });
+    }
+    if (path === 'delete' && req.method === 'POST') {
+      if ((await sha256((url.searchParams.get('code') || '').trim().toUpperCase())) !== DEV_HASH) return json({ error: 'forbidden' }, 403);
+      const id = url.searchParams.get('id') || '';
+      const index = ((await st.get('index')) || []).filter((x) => x.id !== id);
+      await st.put('index', index);
+      for (const [k] of await st.list({ prefix: `s:${id}:` })) await st.delete(k);
+      return json({ ok: true });
     }
     return json({ error: 'not found' }, 404);
   }

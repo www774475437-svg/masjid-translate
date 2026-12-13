@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
@@ -368,21 +369,38 @@ class _LectureInfoPageState extends State<LectureInfoPage> {
 
 // ═══════════════ الملخّص بالذكاء الاصطناعي ═══════════════
 
+/// يلخّص الخطبة ويقسّمها إلى فقرات بعناوين، بطلب واحد من الذكاء الاصطناعي.
 Future<String> summarizeLecture(Session s) async {
   final tgt = langOf(s.targetLang);
   final body = StringBuffer();
-  for (final e in s.segments) {
+  for (var i = 0; i < s.segments.length; i++) {
+    final e = s.segments[i];
     final line = e.ar.trim().isNotEmpty ? e.ar.trim() : e.src.trim();
-    if (line.isNotEmpty) body.writeln(line);
+    if (line.isNotEmpty) body.writeln('[$i] $line');
+    if (body.length > 16000) break;
   }
-  var text = body.toString();
-  if (text.length > 16000) text = text.substring(0, 16000);
-  final prompt = 'You summarize Islamic lectures and Friday sermons (khutbah). '
-      'Write the summary in ${tgt.englishName} only. Start with one line: the topic of the talk. '
-      'Then 3 to 6 short bullet points with the main lessons, in the order they were said. '
-      'Keep Quran verses and hadith wording as said; do not invent anything not in the text; no introduction, no closing remarks.\n\n'
-      'Lecture text:\n$text';
-  return Cloud.gemini(prompt);
+  final prompt = 'You summarize Islamic lectures and Friday sermons (khutbah). Each sentence below starts with its number in brackets. '
+      'Reply with JSON only, no code fences: {"summary": "...", "sections": [{"i": 0, "title": "..."}]}. '
+      '"summary" (in ${tgt.englishName}): one line with the topic, then 3 to 6 short bullet lines starting with "• " with the main lessons in order. '
+      '"sections": 2 to 7 parts of the talk in order; "i" is the number of the first sentence of the part and "title" is a short title in ${tgt.englishName} '
+      '(for example the introduction, each main topic, the second khutbah, the closing supplication). '
+      'Keep Quran verses and hadith wording as said; do not invent anything that is not in the text.\n\n'
+      'Lecture text:\n$body';
+  var out = (await Cloud.gemini(prompt)).trim();
+  out = out.replaceAll(RegExp(r'^```[a-z]*\s*|\s*```$'), '');
+  try {
+    final j = jsonDecode(out.substring(out.indexOf('{'), out.lastIndexOf('}') + 1)) as Map;
+    final secs = <int, String>{};
+    for (final x in (j['sections'] as List? ?? const [])) {
+      final i = (x['i'] as num?)?.toInt();
+      final title = '${x['title'] ?? ''}'.trim();
+      if (i != null && i >= 0 && i < s.segments.length && title.isNotEmpty) secs[i] = title;
+    }
+    s.sections = secs;
+    final sum = '${j['summary'] ?? ''}'.trim();
+    if (sum.isNotEmpty) return sum;
+  } catch (_) {}
+  return out;
 }
 
 // ═══════════════ ملف PDF ═══════════════

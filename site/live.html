@@ -60,6 +60,7 @@
                   font-size: 1rem; padding: 10px 14px; border-radius: 22px; cursor: pointer; min-width: 46px; }
   .tools button:active { background: var(--soft); }
   .tools .on { background: var(--soft); color: var(--blue); }
+  .tools select { border: 0; background: var(--soft); color: var(--blue); font: inherit; font-weight: 800; border-radius: 22px; padding: 8px 10px; max-width: 120px; }
   .banner { margin: 10px 0; padding: 14px 16px; border-radius: 20px; text-align: center; font-weight: 800; }
   .banner a { color: var(--blue); }
   .ltr { direction: ltr; text-align: left; }
@@ -86,6 +87,7 @@
   <button id="bigger" aria-label="bigger">A+</button>
   <button id="srcBtn" aria-label="original">⇆</button>
   <button id="followBtn" class="on" aria-label="follow">↓</button>
+  <select id="lang" aria-label="language"></select>
 </div>
 <script>
 (function () {
@@ -171,7 +173,7 @@
   function setMeta(m) {
     if (m.title) { $('title').textContent = m.title; document.title = m.title + ' — ' + (ui === 'ar' ? 'ترجمة المسجد' : 'Masjid Translate'); }
     if (m.src) src = m.src;
-    if (m.tgt) tgt = m.tgt;
+    if (m.tgt) tgt = (typeof myLang === 'string' && myLang) ? myLang : m.tgt;
     $('pair').textContent = names(src) + (RTL.includes(ui) ? ' ← ' : ' → ') + names(tgt);
   }
   function setEnded(v) {
@@ -180,17 +182,33 @@
     $('stateText').textContent = v ? T.ended : T.live;
   }
 
+  // كل متابع يختار لغته: تُترجم له الجمل الجديدة إليها
+  const LANGS = ['ar','en','fr','es','de','it','tr','id','ms','sw','ur','fa','hi','bn','ru','zh','ja'];
+  let myLang = load('mt-lang') || '', sock = null, baseTgt = 'ar';
+  function fillLangs() {
+    const sel = $('lang'); sel.innerHTML = '';
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '🌐 ' + names(baseTgt); sel.appendChild(o0);
+    for (const l of LANGS) { if (l === baseTgt) continue; const o = document.createElement('option'); o.value = l; o.textContent = names(l); sel.appendChild(o); }
+    sel.value = myLang === baseTgt ? '' : myLang;
+  }
+  function sendLang() { try { if (sock && sock.readyState === 1) sock.send(JSON.stringify({ t: 'lang', l: myLang })); } catch (_) {} }
+  $('lang').onchange = () => { myLang = $('lang').value; store('mt-lang', myLang); tgt = myLang || baseTgt; segs = new Map(); partial = ''; render(); sendLang(); };
+
   function connect() {
     if (!code) { list.innerHTML = ''; list.appendChild(el('div', 'empty', T.bad)); return; }
     const ws = new WebSocket(API + '/live/' + code + '/watch');
+    sock = ws;
     ws.onopen = () => { tries = 0; };
     ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
       if (m.t === 'snap') {
-        setMeta(m); segs = new Map((m.segs || []).map((s) => [s.i, s])); partial = m.partial || ''; setEnded(!!m.ended); render();
+        setMeta(m); baseTgt = m.tgt || baseTgt; fillLangs();
+        if (myLang && myLang !== baseTgt) { tgt = myLang; segs = new Map(); sendLang(); }
+        else { segs = new Map((m.segs || []).map((s) => [s.i, s])); partial = m.partial || ''; }
+        setEnded(!!m.ended); render();
       } else if (m.t === 'meta') { setMeta(m); }
-      else if (m.t === 'seg') { segs.set(m.i, m); partial = ''; render(); }
-      else if (m.t === 'partial') { partial = m.ar || ''; render(); }
+      else if (m.t === 'seg') { if ((m.l || '') !== (myLang && myLang !== baseTgt ? myLang : '')) return; segs.set(m.i, m); partial = ''; render(); }
+      else if (m.t === 'partial') { if (myLang && myLang !== baseTgt) return; partial = m.ar || ''; render(); }
       else if (m.t === 'count') { $('vn').textContent = m.n; }
       else if (m.t === 'end') { setEnded(true); partial = ''; render(); }
     };
