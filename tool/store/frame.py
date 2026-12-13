@@ -39,16 +39,16 @@ def shot_html(lang, png, title, sub, w, h, n):
 html,body{{margin:0;width:{w}px;height:{h}px;overflow:hidden}}
 body{{font-family:{FONTS};background:
   radial-gradient(70% 45% at 50% 8%,rgba(255,255,255,.85),rgba(255,255,255,0) 70%),
-  linear-gradient(180deg,#F5F1E8 0%,#ECE5D6 55%,#E2D8C3 100%);
+  linear-gradient(180deg,#F4F8FF 0%,#E3ECFC 55%,#CFDDF8 100%);
   display:flex;flex-direction:column;align-items:center;position:relative}}
 .arc{{position:absolute;left:50%;bottom:-{round(w*0.35)}px;width:{round(w*1.5)}px;height:{round(w*1.0)}px;transform:translateX(-50%);
-  border-radius:50% 50% 0 0;background:linear-gradient(180deg,rgba(161,140,96,.16),rgba(161,140,96,.05))}}
-h1{{margin:{round(h*0.058)}px {round(w*0.07)}px 0;font-size:{big}px;font-weight:800;color:#2B2419;text-align:center;line-height:1.22}}
-p{{margin:{round(h*0.013)}px {round(w*0.09)}px 0;font-size:{round(big*0.46)}px;font-weight:500;color:#7B6A4E;text-align:center;line-height:1.5}}
+  border-radius:50% 50% 0 0;background:linear-gradient(180deg,rgba(46,107,230,.16),rgba(123,97,255,.06))}}
+h1{{margin:{round(h*0.058)}px {round(w*0.07)}px 0;font-size:{big}px;font-weight:800;color:#0E1F3D;text-align:center;line-height:1.22}}
+p{{margin:{round(h*0.013)}px {round(w*0.09)}px 0;font-size:{round(big*0.46)}px;font-weight:500;color:#4D5F80;text-align:center;line-height:1.5}}
 .stage{{flex:none;margin-top:{round(h*0.045)}px;perspective:{round(w*4)}px}}
-.phone{{width:{phone_w:.0f}px;height:{phone_h:.0f}px;border-radius:{round(phone_w*0.155)}px;background:#15120E;padding:{pad:.0f}px;box-sizing:content-box;
+.phone{{width:{phone_w:.0f}px;height:{phone_h:.0f}px;border-radius:{round(phone_w*0.155)}px;background:#0E1424;padding:{pad:.0f}px;box-sizing:content-box;
   transform:rotateY({tilt*-9}deg) rotateZ({tilt*2.2}deg);transform-origin:50% 60%;
-  box-shadow:{tilt*28}px 46px 70px rgba(70,50,20,.30),0 0 0 2px #B9A57A,inset 0 0 0 2px #3A332A;position:relative}}
+  box-shadow:{tilt*28}px 46px 70px rgba(20,45,110,.30),0 0 0 2px #8FA8D8,inset 0 0 0 2px #2A3550;position:relative}}
 .phone img{{width:100%;height:100%;object-fit:cover;border-radius:{round(phone_w*0.125)}px;display:block}}
 .island{{position:absolute;top:{pad + phone_w*0.028:.0f}px;left:50%;transform:translateX(-50%);width:{phone_w*0.30:.0f}px;height:{phone_w*0.085:.0f}px;border-radius:99px;background:#000}}
 </style></head><body><div class="arc"></div><h1>{title}</h1><p>{sub}</p>
@@ -62,10 +62,10 @@ def card_html(lang, w, h, ending=False):
     return f'''<!doctype html><html dir="{'rtl' if rtl else 'ltr'}"><head><meta charset="utf-8"><style>
 {FONT_CSS}
 html,body{{margin:0;width:{w}px;height:{h}px;overflow:hidden}}
-body{{font-family:{FONTS};background:linear-gradient(180deg,#F5F1E8,#E2D8C3);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}}
-.ic{{width:{round(w*0.36)}px;height:{round(w*0.36)}px;border-radius:{round(w*0.08)}px;background:url(data:image/png;base64,{ICON}) center/cover;box-shadow:0 24px 50px rgba(70,50,20,.28)}}
-h1{{margin:{round(w*0.08)}px {round(w*0.08)}px 0;font-size:{round(w*0.085)}px;font-weight:800;color:#2B2419;line-height:1.2}}
-p{{margin:{round(w*0.03)}px {round(w*0.1)}px 0;font-size:{round(w*0.046)}px;font-weight:500;color:#7B6A4E;line-height:1.5}}
+body{{font-family:{FONTS};background:linear-gradient(180deg,#F4F8FF,#CFDDF8);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}}
+.ic{{width:{round(w*0.36)}px;height:{round(w*0.36)}px;border-radius:{round(w*0.08)}px;background:url(data:image/png;base64,{ICON}) center/cover;box-shadow:0 24px 50px rgba(20,45,110,.28)}}
+h1{{margin:{round(w*0.08)}px {round(w*0.08)}px 0;font-size:{round(w*0.085)}px;font-weight:800;color:#0E1F3D;line-height:1.2}}
+p{{margin:{round(w*0.03)}px {round(w*0.1)}px 0;font-size:{round(w*0.046)}px;font-weight:500;color:#4D5F80;line-height:1.5}}
 </style></head><body><div class="ic"></div><h1>{v['name']}</h1><p>{line}</p></body></html>'''
 
 

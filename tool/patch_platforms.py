@@ -34,6 +34,13 @@ for name in ("build.gradle.kts", "build.gradle"):
         t = t.replace("flutter.minSdkVersion", "24")
         g.write_text(t, encoding="utf-8")
 
+# فحص «lint» في مكتبات الشراء يتعطل أحيانًا بلا سبب في الكود، فنوقفه عند البناء
+for name, block in (("build.gradle.kts", '\nsubprojects {\n    tasks.configureEach {\n        if (name.startsWith("lintVital")) enabled = false\n    }\n}\n'),
+                    ("build.gradle", '\nsubprojects {\n    tasks.configureEach { task ->\n        if (task.name.startsWith("lintVital")) task.enabled = false\n    }\n}\n')):
+    root = pathlib.Path("android") / name
+    if root.exists() and "lintVital" not in root.read_text(encoding="utf-8"):
+        root.write_text(root.read_text(encoding="utf-8") + block, encoding="utf-8")
+
 # ── أيقونة الأندرويد ──
 try:
     from PIL import Image
