@@ -31,7 +31,7 @@ import 'verse_ui.dart';
 import 'settings.dart';
 import 'translator.dart';
 
-const kAppVersion = '1.6.0';
+const kAppVersion = '1.6.1';
 
 /// المحاضرات المحفوظة، أو محاضرات العرض عند التصوير.
 Future<List<Session>> loadSessions(AppSettings st) async =>
@@ -239,6 +239,38 @@ class _StartTabState extends State<StartTab> {
               ]),
             ),
           ),
+          // أهم الأماكن بضغطة واحدة
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+            child: Row(children: [
+              Expanded(
+                child: QuickTile(icon: CupertinoIcons.clock_fill, color: IosColors.indigo, label: t('qHistory'), onTap: widget.onOpenHistory),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: QuickTile(
+                  icon: CupertinoIcons.book_fill,
+                  color: IosColors.green,
+                  label: t('qLibrary'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LibraryPage())),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: QuickTile(
+                  icon: CupertinoIcons.tray_arrow_down_fill,
+                  color: IosColors.purple,
+                  label: t('qFile'),
+                  onTap: () async {
+                    final s = await importRecording(context, st);
+                    if (s == null || !context.mounted) return;
+                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionPage(session: s, settings: st)));
+                    _load();
+                  },
+                ),
+              ),
+            ]),
+          ),
           EngineChoice(settings: st, onChanged: () => setState(() {})),
           if (_last != null)
             GroupCard(title: t('lastLecture'), children: [
@@ -254,27 +286,6 @@ class _StartTabState extends State<StartTab> {
               ),
               GroupTile(icon: CupertinoIcons.clock_fill, color: IosColors.indigo, title: t('allLectures'), onTap: widget.onOpenHistory),
             ]),
-          GroupCard(title: t('moreTools'), children: [
-            GroupTile(
-              icon: CupertinoIcons.book_fill,
-              color: IosColors.green,
-              title: t('library'),
-              subtitle: t('librarySub'),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LibraryPage())),
-            ),
-            GroupTile(
-              icon: CupertinoIcons.tray_arrow_down_fill,
-              color: IosColors.purple,
-              title: t('fileImport'),
-              subtitle: t('fileImportSub'),
-              onTap: () async {
-                final s = await importRecording(context, st);
-                if (s == null || !context.mounted) return;
-                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionPage(session: s, settings: st)));
-                _load();
-              },
-            ),
-          ]),
           GroupCard(title: t('tips'), children: [
             GroupTile(icon: CupertinoIcons.speaker_2_fill, color: IosColors.orange, title: t('tipNear'), subtitle: t('tipNearSub')),
             GroupTile(icon: CupertinoIcons.wifi, color: IosColors.blue, title: t('tipNet'), subtitle: t('tipNetSub')),
@@ -481,6 +492,19 @@ class _LivePageState extends State<LivePage> {
   late final Speaker _voice = Speaker(_c);
   bool _wasOffline = false;
 
+  Future<void> _toggleVoice() async {
+    if (_voice.on) {
+      await _voice.stop();
+    } else {
+      _voice.start();
+      toast(context, t('voiceHint'));
+    }
+    st.speak = _voice.on;
+    st.save();
+    if (mounted) setState(() {});
+  }
+
+  // ignore: unused_element
   Future<void> _tools() async {
     final v = await showGlassActions(context, items: [
       GlassAction('big', CupertinoIcons.tv, t('bigScreen')),
@@ -618,7 +642,7 @@ class _LivePageState extends State<LivePage> {
                 ? _ListeningEmpty(preparing: _preparing, paused: _c.paused, error: _c.error, level: _c.level)
                 : ListView.builder(
                     controller: _scroll,
-                    padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 96, 16, 200),
+                    padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 96, 16, 270),
                     itemCount: segs.length + (hasPending ? 1 : 0),
                     itemBuilder: (_, i) {
                       if (i == segs.length) {
@@ -679,7 +703,7 @@ class _LivePageState extends State<LivePage> {
             right: 0,
             child: IgnorePointer(
               child: Container(
-                height: MediaQuery.paddingOf(context).bottom + 110,
+                height: MediaQuery.paddingOf(context).bottom + 190,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.bottomCenter,
@@ -706,10 +730,6 @@ class _LivePageState extends State<LivePage> {
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
                 child: Row(children: [
                   GlassCircle(CupertinoIcons.xmark, size: 40, tip: t('finish'), onTap: _confirmLeave),
-                  const SizedBox(width: 8),
-                  BroadcastButton(b: _b),
-                  const SizedBox(width: 8),
-                  GlassCircle(CupertinoIcons.ellipsis, size: 40, tip: t('more'), onTap: _tools),
                   const Spacer(),
                   Column(mainAxisSize: MainAxisSize.min, children: [
                     _LiveStatus(c: _c, preparing: _preparing),
@@ -718,7 +738,7 @@ class _LivePageState extends State<LivePage> {
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   ]),
                   const Spacer(),
-                  _TextSizeButton(onSmaller: () => _font(-2), onBigger: () => _font(2), value: st.fontSize),
+                  const SizedBox(width: 40),
                 ]),
               ),
             ),
@@ -800,8 +820,25 @@ class _LivePageState extends State<LivePage> {
             child: SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-                child: Row(children: [
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  // كل الأدوات قرب الإبهام: بث، صوت، شاشة كبيرة، حجم الخط
+                  AnimatedBuilder(
+                    animation: _b,
+                    builder: (context, _) => QuickBar(items: [
+                      QuickItem(CupertinoIcons.antenna_radiowaves_left_right, t('qLive'), () => showBroadcastSheet(context, _b),
+                          active: _b.on, badge: _b.on ? '${_b.viewers}' : null),
+                      QuickItem(_voice.on ? CupertinoIcons.speaker_2_fill : CupertinoIcons.headphones, t('qVoice'), _toggleVoice, active: _voice.on),
+                      QuickItem(CupertinoIcons.tv, t('qScreen'), () {
+                        Navigator.of(context)
+                            .push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => BigScreenPage(c: _c, settings: st)));
+                      }),
+                      QuickItem(CupertinoIcons.textformat_size, 'A−', st.fontSize > 14 ? () => _font(-2) : null),
+                      QuickItem(CupertinoIcons.textformat_size, 'A+', st.fontSize < 40 ? () => _font(2) : null),
+                    ]),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(children: [
                   Expanded(
                     child: SoftButton(
                       soft: true,
@@ -819,6 +856,7 @@ class _LivePageState extends State<LivePage> {
                       onTap: _c.running ? _finish : null,
                     ),
                   ),
+                ]),
                 ]),
               ),
             ),
@@ -1669,7 +1707,8 @@ class _SessionPageState extends State<SessionPage> {
         const SizedBox(width: 8),
         GlassCircle(CupertinoIcons.ellipsis, size: 38, tip: t('more'), onTap: _menu),
       ],
-      body: Column(children: [
+      body: Stack(children: [
+       Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: LensTabs(
@@ -1701,7 +1740,7 @@ class _SessionPageState extends State<SessionPage> {
                 ))
               : ListView.builder(
                   controller: _scroll,
-                  padding: EdgeInsets.fromLTRB(16, 4, 16, _audioReady ? 120 : 40),
+                  padding: EdgeInsets.fromLTRB(16, 4, 16, _audioReady ? 200 : 110),
                   itemCount: shown.length + 1,
                   itemBuilder: (_, k0) {
                     if (k0 == 0) {
@@ -1729,6 +1768,22 @@ class _SessionPageState extends State<SessionPage> {
                 ),
           ),
         ),
+      ]),
+       Positioned(
+         left: 16,
+         right: 16,
+         bottom: (_audioReady ? 92 : 10) + MediaQuery.paddingOf(context).bottom,
+         child: QuickBar(items: [
+           QuickItem(CupertinoIcons.square_arrow_up, t('qShare'), () => Share.share(_text(_view), subject: s.title)),
+           QuickItem(CupertinoIcons.doc_richtext, 'PDF', _sharePdf),
+           QuickItem(CupertinoIcons.doc_text_search, t('qSummary'), () {
+             if (_view == 3) setState(() => _view = 0);
+             if (_scroll.hasClients) _scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+           }),
+           QuickItem(CupertinoIcons.info_circle, t('qInfo'), _editInfo),
+           QuickItem(CupertinoIcons.ellipsis, t('more'), _menu),
+         ]),
+       ),
       ]),
     ).withPlayer(_audioReady ? _PlayerBar(player: _player) : null);
   }

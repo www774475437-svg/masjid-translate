@@ -315,6 +315,15 @@ const Map<String, String> kAr = {
   'voiceHint': 'ضع السماعة: ستسمع الترجمة بصوت طبيعي بعد كل جملة بثوانٍ',
   'voiceOff': 'إيقاف الصوت',
   'voiceOn': 'اسمع الترجمة بصوت',
+  'qLive': 'بث',
+  'qVoice': 'صوت',
+  'qScreen': 'شاشة',
+  'qShare': 'مشاركة',
+  'qSummary': 'ملخّص',
+  'qInfo': 'معلومات',
+  'qLibrary': 'المكتبة',
+  'qFile': 'ترجمة ملف',
+  'qHistory': 'السجل',
 };
 
 const Map<String, String> kEn = {
@@ -632,4 +641,13 @@ const Map<String, String> kEn = {
   'voiceHint': 'Put on earphones: you’ll hear each sentence a few seconds after it’s said',
   'voiceOff': 'Stop the voice',
   'voiceOn': 'Hear the translation',
+  'qLive': 'Share',
+  'qVoice': 'Voice',
+  'qScreen': 'Screen',
+  'qShare': 'Share',
+  'qSummary': 'Summary',
+  'qInfo': 'Details',
+  'qLibrary': 'Library',
+  'qFile': 'File',
+  'qHistory': 'History',
 };

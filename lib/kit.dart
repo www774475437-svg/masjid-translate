@@ -940,3 +940,118 @@ class IosSearchField extends StatelessWidget {
         ),
       );
 }
+
+/// زر في شريط الأدوات السريع.
+class QuickItem {
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool active;
+  final String? badge;
+  const QuickItem(this.icon, this.label, this.onTap, {this.active = false, this.badge});
+}
+
+/// شريط زجاجي عائم قريب من الإبهام: كل الأدوات المهمة بضغطة واحدة، بأيقونة واسم.
+class QuickBar extends StatelessWidget {
+  final List<QuickItem> items;
+  const QuickBar({super.key, required this.items});
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final acc = accentOf(context);
+    return Glass(
+      radius: 26,
+      tint: 0.82,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: Row(children: [
+          for (final it in items)
+            Expanded(
+              child: _Pressable(
+                onTap: it.onTap,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOut,
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  decoration: BoxDecoration(
+                    color: it.active ? acc.withValues(alpha: 0.14) : Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Stack(clipBehavior: Clip.none, children: [
+                      Icon(it.icon, size: 22, color: it.onTap == null ? cs.outline : (it.active ? acc : cs.onSurface)),
+                      if (it.badge != null)
+                        PositionedDirectional(
+                          top: -6,
+                          end: -12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(color: IosColors.red, borderRadius: BorderRadius.circular(9)),
+                            child: Text(it.badge!, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                          ),
+                        ),
+                    ]),
+                    const SizedBox(height: 3),
+                    Text(it.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.w700, color: it.active ? acc : cs.onSurfaceVariant)),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// ضغطة سلسة: يصغر العنصر قليلًا تحت الإصبع مع اهتزازة خفيفة.
+class _Pressable extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  const _Pressable({required this.child, this.onTap});
+  @override
+  State<_Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<_Pressable> {
+  bool _down = false;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: widget.onTap == null ? null : (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: widget.onTap == null
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                widget.onTap!();
+              },
+        child: AnimatedScale(scale: _down ? 0.92 : 1, duration: const Duration(milliseconds: 120), curve: Curves.easeOut, child: widget.child),
+      );
+}
+
+/// بلاطة سريعة في الصفحة الرئيسية: أيقونة ملوّنة واسم.
+class QuickTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String label;
+  final VoidCallback onTap;
+  const QuickTile({super.key, required this.icon, required this.color, required this.label, required this.onTap});
+  @override
+  Widget build(BuildContext context) => _Pressable(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(22)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            IconSquare(icon, color: color, size: 38),
+            const SizedBox(height: 8),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+          ]),
+        ),
+      );
+}

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -35,6 +36,7 @@ class MasjidApp extends StatelessWidget {
       builder: (_, __, ___) {
         I18n.apply(settings);
         return MaterialApp(
+      scrollBehavior: const CupertinoScrollBehavior(),
           title: t('appName'),
           debugShowCheckedModeBanner: false,
           theme: buildTheme(false),
