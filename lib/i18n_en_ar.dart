@@ -324,6 +324,9 @@ const Map<String, String> kAr = {
   'qLibrary': 'المكتبة',
   'qFile': 'ترجمة ملف',
   'qHistory': 'السجل',
+  'statLectures': 'محاضرة',
+  'statTime': 'مدة الاستماع',
+  'statSentences': 'جملة',
 };
 
 const Map<String, String> kEn = {
@@ -650,4 +653,7 @@ const Map<String, String> kEn = {
   'qLibrary': 'Library',
   'qFile': 'File',
   'qHistory': 'History',
+  'statLectures': 'Lectures',
+  'statTime': 'Listened',
+  'statSentences': 'Sentences',
 };

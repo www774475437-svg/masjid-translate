@@ -1243,6 +1243,34 @@ class _HistoryTabState extends State<HistoryTab> {
                 style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700)),
         children: [
           IosSearchField(hint: t('searchHistory'), onChanged: (v) => setState(() => _q = v)),
+          // إحصائياتك: كم محاضرة، كم ساعة، كم جملة
+          if (_all.isNotEmpty && q.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+              child: Row(children: [
+                for (final (icon, color, value, label) in [
+                  (CupertinoIcons.waveform, IosColors.blue, '${_all.length}', t('statLectures')),
+                  (CupertinoIcons.clock_fill, IosColors.indigo,
+                      fmtDuration(_all.fold<int>(0, (a, s) => a + s.durationMs)), t('statTime')),
+                  (CupertinoIcons.text_quote, IosColors.green,
+                      '${_all.fold<int>(0, (a, s) => a + s.segments.length)}', t('statSentences')),
+                ]) ...[
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                      decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(22)),
+                      child: Column(children: [
+                        IconSquare(icon, color: color, size: 32),
+                        const SizedBox(height: 8),
+                        Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                        Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+                      ]),
+                    ),
+                  ),
+                  if (label != t('statSentences')) const SizedBox(width: 10),
+                ],
+              ]),
+            ),
           if (_loaded && _all.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(32, 70, 32, 0),
