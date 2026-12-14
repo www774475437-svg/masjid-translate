@@ -82,12 +82,33 @@ class DeviceRecognizer extends Recognizer {
     }
     _active = true;
     await _listen();
+    // حارس: محرّك الهاتف يتوقف وحده أحيانًا (حدّ الدقيقة عند آبل، أو قفل الشاشة)؛
+    // نفحصه كل ثانيتين ونعيد تشغيله فورًا إن سكت.
+    _alive = DateTime.now();
+    _guard?.cancel();
+    _guard = Timer.periodic(const Duration(seconds: 2), (_) async {
+      if (!_active || _restarting) return;
+      final quiet = DateTime.now().difference(_alive).inSeconds;
+      if (!_stt.isListening || quiet >= 7) {
+        _alive = DateTime.now();
+        try {
+          if (_stt.isListening) await _stt.cancel();
+        } catch (_) {}
+        try {
+          await _listen();
+        } catch (_) {}
+      }
+    });
   }
+
+  Timer? _guard;
+  DateTime _alive = DateTime.now();
 
   Future<void> _listen() async {
     if (!_active) return;
     await _stt.listen(
       onResult: (SpeechRecognitionResult r) {
+        _alive = DateTime.now();
         final t = r.recognizedWords.trim();
         if (t.isEmpty) return;
         if (r.finalResult) {
@@ -97,9 +118,12 @@ class DeviceRecognizer extends Recognizer {
         }
       },
       localeId: lang.sttLocale,
-      onSoundLevelChange: (l) => onLevel?.call(((l + 2) / 12).clamp(0.0, 1.0)),
+      onSoundLevelChange: (l) {
+        _alive = DateTime.now(); // ما دام مستوى الصوت يصل فالميكروفون حيّ
+        onLevel?.call(((l + 2) / 12).clamp(0.0, 1.0));
+      },
       listenFor: const Duration(minutes: 10),
-      pauseFor: const Duration(seconds: 8),
+      pauseFor: const Duration(seconds: 30),
       listenOptions: SpeechListenOptions(
         partialResults: true,
         listenMode: ListenMode.dictation,
@@ -125,6 +149,7 @@ class DeviceRecognizer extends Recognizer {
   @override
   Future<void> stop() async {
     _active = false;
+    _guard?.cancel();
     await _stt.stop();
     try {
       await _recorder?.stop();

@@ -75,88 +75,31 @@ class _VoiceOrbState extends State<VoiceOrb> with SingleTickerProviderStateMixin
 }
 
 /// كرة هادئة واضحة: دائرة زرقاء صافية بلمعة زجاجية، وخلفها هالة ناعمة،
-/// وحلقات رقيقة تخرج منها وتتلاشى كلما تكلّم المتكلم. لا ألوان تدور ولا كتل تسبح.
+/// سحابة شفافة خفيفة تتحرك بهدوء، وتتّسع قليلًا مع الصوت. لا كرة ولا حلقات.
 class _OrbPainter extends CustomPainter {
   final double t, amp;
   final bool active;
   _OrbPainter(this.t, this.amp, this.active);
 
-  static const _top = Color(0xFF6FA3FF);
-  static const _bottom = Color(0xFF2E62D9);
-
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
-    final full = size.width / 2;
-    final breathe = 0.5 + 0.5 * math.sin(t * 1.3);
-    final r = full * (0.56 + 0.025 * breathe + 0.08 * amp);
-
-    // هالة ناعمة في الخلف (أزرق مع لمسة بنفسجية خفيفة)
-    canvas.drawCircle(
-      c,
-      full * 0.98,
-      Paint()
-        ..shader = RadialGradient(colors: [
-          _top.withValues(alpha: active ? 0.30 + 0.22 * amp : 0.12),
-          kAura[1].withValues(alpha: active ? 0.10 + 0.08 * amp : 0.04),
-          kAura[1].withValues(alpha: 0),
-        ], stops: const [0.35, 0.7, 1]).createShader(Rect.fromCircle(center: c, radius: full * 0.98)),
-    );
-
-    // حلقات تخرج من الكرة وتتلاشى، أسرع وأوضح مع الصوت
-    if (active) {
-      for (var i = 0; i < 3; i++) {
-        final ph = ((t * (0.35 + 0.45 * amp)) + i / 3) % 1.0;
-        final rr = r + (full - r) * ph;
-        canvas.drawCircle(
-          c,
-          rr,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = math.max(1.0, full * 0.018)
-            ..color = _top.withValues(alpha: (1 - ph) * (0.18 + 0.5 * amp)),
-        );
-      }
-    }
-
-    // الكرة نفسها: لون واحد متدرّج من الأعلى إلى الأسفل
-    final rect = Rect.fromCircle(center: c, radius: r);
-    canvas.drawCircle(
-      c + Offset(0, r * 0.10),
-      r,
-      Paint()
-        ..color = _bottom.withValues(alpha: active ? 0.28 : 0.14)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.18),
-    );
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: active ? const [_top, _bottom] : const [Color(0xFF9DB4DA), Color(0xFF6F86B3)],
-        ).createShader(rect),
-    );
-    // لمعة زجاجية في الأعلى
-    final hl = Rect.fromCenter(center: c + Offset(0, -r * 0.42), width: r * 1.25, height: r * 0.72);
-    canvas.drawOval(
-      hl,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.white.withValues(alpha: 0.55), Colors.white.withValues(alpha: 0)],
-        ).createShader(hl),
-    );
-    // حافة رقيقة
-    canvas.drawCircle(
-        c,
-        r,
+    final r = size.width / 2;
+    final k = active ? 1.0 : 0.55;
+    // أربع نفثات ناعمة تسبح ببطء حول المركز
+    const tints = [Color(0xFF7FB0FF), Color(0xFFB9A7FF), Color(0xFF8FE0F2), Color(0xFFFFFFFF)];
+    for (var i = 0; i < 4; i++) {
+      final ph = t * (0.18 + 0.05 * i) + i * 1.7;
+      final o = Offset(math.cos(ph) * r * 0.22, math.sin(ph * 1.3) * r * 0.16);
+      final rad = r * (0.50 + 0.06 * math.sin(ph * 0.9) + 0.16 * amp);
+      canvas.drawCircle(
+        c + o,
+        rad,
         Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(1.0, r * 0.03)
-          ..color = Colors.white.withValues(alpha: 0.6));
+          ..color = tints[i].withValues(alpha: (i == 3 ? 0.30 : 0.16 + 0.14 * amp) * k)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.26),
+      );
+    }
   }
 
   @override
@@ -207,10 +150,10 @@ class _EdgePainter extends CustomPainter {
       rr,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 8 + 18 * amp
+        ..strokeWidth = 4 + 34 * amp
         ..shader = shader
-        ..color = Colors.white.withValues(alpha: 0.55 + 0.35 * amp)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 18 + 18 * amp),
+        ..color = Colors.white.withValues(alpha: 0.30 + 0.65 * amp)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 14 + 30 * amp),
     );
     // الخط الواضح
     canvas.drawRRect(

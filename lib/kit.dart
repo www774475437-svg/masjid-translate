@@ -173,6 +173,8 @@ class GlassCircle extends StatelessWidget {
       radius: size / 2,
       child: InkWell(
         customBorder: const CircleBorder(),
+        splashColor: accentOf(context).withValues(alpha: 0.25),
+        highlightColor: accentOf(context).withValues(alpha: 0.14),
         onTap: onTap == null
             ? null
             : () {
@@ -240,7 +242,13 @@ class SoftButton extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: r,
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.25 : 0.10), blurRadius: 16, offset: const Offset(0, 5))],
+          // الزر الملوّن له هالة بلونه، فيبدو بارزًا كأزرار الآيفون
+          boxShadow: [
+            BoxShadow(
+                color: (!soft && color != null) ? color!.withValues(alpha: 0.38) : Colors.black.withValues(alpha: dark ? 0.25 : 0.10),
+                blurRadius: (!soft && color != null) ? 22 : 16,
+                offset: const Offset(0, 6))
+          ],
         ),
         child: ClipRRect(
           borderRadius: r,
@@ -256,6 +264,9 @@ class SoftButton extends StatelessWidget {
                 ),
                 child: InkWell(
                   borderRadius: r,
+                  // عند الضغط يتغيّر لون الزر بوضوح
+                  splashColor: soft ? accentOf(context).withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.28),
+                  highlightColor: soft ? accentOf(context).withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.12),
                   onTap: onTap == null
                       ? null
                       : () {
@@ -899,26 +910,24 @@ class LargeTitleList extends StatelessWidget {
   const LargeTitleList({super.key, required this.title, required this.children, this.trailing, this.onRefresh});
   @override
   Widget build(BuildContext context) {
-    final dark = isDark(context);
-    return CustomScrollView(
+    final cs = Theme.of(context).colorScheme;
+    final list = ListView(
       physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-      slivers: [
-        CupertinoSliverNavigationBar(
-          largeTitle: Text(title),
-          trailing: trailing,
-          automaticallyImplyLeading: false,
-          automaticallyImplyTitle: false,
-          transitionBetweenRoutes: false,
-          border: null,
-          backgroundColor: (dark ? const Color(0xFF0C1526) : const Color(0xFFF1F5FC)).withValues(alpha: 0.72),
+      padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + 10, bottom: 130),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(
+              child: Text(title, style: TextStyle(fontSize: 32, height: 1.25, fontWeight: FontWeight.w800, color: cs.onSurface)),
+            ),
+            if (trailing != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: trailing!),
+          ]),
         ),
-        if (onRefresh != null) CupertinoSliverRefreshControl(onRefresh: onRefresh),
-        SliverPadding(
-          padding: const EdgeInsets.only(bottom: 130),
-          sliver: SliverList(delegate: SliverChildListDelegate(children)),
-        ),
+        ...children,
       ],
     );
+    return onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, edgeOffset: MediaQuery.paddingOf(context).top, child: list);
   }
 }
 

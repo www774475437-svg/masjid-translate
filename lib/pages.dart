@@ -31,7 +31,7 @@ import 'verse_ui.dart';
 import 'settings.dart';
 import 'translator.dart';
 
-const kAppVersion = '1.6.1';
+const kAppVersion = '1.6.2';
 
 /// المحاضرات المحفوظة، أو محاضرات العرض عند التصوير.
 Future<List<Session>> loadSessions(AppSettings st) async =>
@@ -97,9 +97,16 @@ class _RootShellState extends State<RootShell> {
         setState(() {});
       }
     }
-    final s = await Navigator.of(context).push<Session>(MaterialPageRoute(
+    HapticFeedback.mediumImpact();
+    final s = await Navigator.of(context).push<Session>(PageRouteBuilder(
       fullscreenDialog: true,
-      builder: (_) => LivePage(settings: widget.settings),
+      transitionDuration: const Duration(milliseconds: 420),
+      reverseTransitionDuration: const Duration(milliseconds: 300),
+      pageBuilder: (_, __, ___) => LivePage(settings: widget.settings),
+      transitionsBuilder: (_, anim, __, child) {
+        final c = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+        return FadeTransition(opacity: c, child: ScaleTransition(scale: Tween(begin: 0.94, end: 1.0).animate(c), child: child));
+      },
     ));
     if (!mounted) return;
     _historyKey.currentState?.reload();
@@ -228,7 +235,7 @@ class _StartTabState extends State<StartTab> {
                 const SizedBox(height: 22),
                 SizedBox(
                   width: double.infinity,
-                  child: SoftButton(label: t('start'), icon: CupertinoIcons.mic_fill, height: 58, onTap: widget.onStart),
+                  child: SoftButton(label: t('start'), icon: CupertinoIcons.mic_fill, height: 60, color: accentOf(context), onTap: widget.onStart),
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -286,11 +293,6 @@ class _StartTabState extends State<StartTab> {
               ),
               GroupTile(icon: CupertinoIcons.clock_fill, color: IosColors.indigo, title: t('allLectures'), onTap: widget.onOpenHistory),
             ]),
-          GroupCard(title: t('tips'), children: [
-            GroupTile(icon: CupertinoIcons.speaker_2_fill, color: IosColors.orange, title: t('tipNear'), subtitle: t('tipNearSub')),
-            GroupTile(icon: CupertinoIcons.wifi, color: IosColors.blue, title: t('tipNet'), subtitle: t('tipNetSub')),
-            GroupTile(icon: CupertinoIcons.sun_max_fill, color: IosColors.yellow, title: t('tipScreen'), subtitle: t('tipScreenSub')),
-          ]),
         ]);
   }
 }
@@ -852,7 +854,7 @@ class _LivePageState extends State<LivePage> {
                     child: SoftButton(
                       label: t('finishSave'),
                       icon: CupertinoIcons.stop_fill,
-                      color: const Color(0xFFB3261E),
+                      color: IosColors.red,
                       onTap: _c.running ? _finish : null,
                     ),
                   ),
@@ -1100,7 +1102,7 @@ class _ListeningEmptyState extends State<_ListeningEmpty> {
             height: 190,
             child: Stack(alignment: Alignment.center, children: [
               VoiceOrb(size: 190, level: widget.level, active: !widget.paused && !widget.preparing),
-              if (widget.paused) const Icon(CupertinoIcons.pause_fill, color: Colors.white, size: 44),
+              if (widget.paused) Icon(CupertinoIcons.pause_fill, color: accentOf(context), size: 44),
             ]),
           ),
           const SizedBox(height: 18),
@@ -1112,11 +1114,11 @@ class _ListeningEmptyState extends State<_ListeningEmpty> {
                         ? t('pausedTitle')
                         : t('listening')),
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: widget.error != null ? cs.error : cs.onSurface),
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: widget.error != null ? cs.error : cs.onSurface),
           ),
           const SizedBox(height: 6),
           Text(t('willAppear'),
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant)),
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 16, height: 1.6, color: cs.onSurfaceVariant)),
         ]),
       ),
     );
@@ -2235,6 +2237,11 @@ class _SettingsTabState extends State<SettingsTab> {
             subtitle: 'www774475437-svg.github.io/masjid-translate/privacy.html',
             onTap: () => launchUrl(Uri.parse('https://www774475437-svg.github.io/masjid-translate/privacy.html')),
           ),
+        ]),
+        GroupCard(title: t('tips'), children: [
+          GroupTile(icon: CupertinoIcons.speaker_2_fill, color: IosColors.orange, title: t('tipNear'), subtitle: t('tipNearSub')),
+          GroupTile(icon: CupertinoIcons.wifi, color: IosColors.blue, title: t('tipNet'), subtitle: t('tipNetSub')),
+          GroupTile(icon: CupertinoIcons.sun_max_fill, color: IosColors.yellow, title: t('tipScreen'), subtitle: t('tipScreenSub')),
         ]),
         const SizedBox(height: 18),
         // سبع ضغطات على رقم النسخة تفتح خانة المطوّر

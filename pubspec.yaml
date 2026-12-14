@@ -1,7 +1,7 @@
 name: masjid_translate
 description: ترجمة المسجد - ترجمة فورية للمحاضرات والخطب من الإنجليزية إلى العربية
 publish_to: 'none'
-version: 1.6.1+9
+version: 1.6.2+10
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
