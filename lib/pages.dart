@@ -772,7 +772,7 @@ class _LivePageState extends State<LivePage> {
           // زر النزول إلى الأحدث
           if (!_follow && !empty)
             Positioned(
-              bottom: MediaQuery.paddingOf(context).bottom + 146,
+              bottom: MediaQuery.paddingOf(context).bottom + 218,
               left: 0,
               right: 0,
               child: Center(
@@ -807,7 +807,7 @@ class _LivePageState extends State<LivePage> {
             Positioned(
               left: 0,
               right: 0,
-              bottom: MediaQuery.paddingOf(context).bottom + 82,
+              bottom: MediaQuery.paddingOf(context).bottom + 154,
               child: IgnorePointer(
                 child: Center(child: VoiceOrb(size: 52, level: _c.level, active: _c.running && !_c.paused)),
               ),
